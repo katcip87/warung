@@ -9,8 +9,8 @@
   <title>Catatan Toko Kelontong</title>
   <style>
     :root {
-      --bg: #f1f5f9;
-      --surface: #ffffff;
+      --bg: #ecfdf5;
+      --surface: #f0fdf4;
       --primary: #14532d;
       --primary-dark: #0f3f22;
       --primary-light: #dcfce7;
@@ -25,7 +25,7 @@
       --warn-border: #fde047;
       --text: #1e293b;
       --muted: #64748b;
-      --border: #e2e8f0;
+      --border: #bbf7d0;
       --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
       --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.09);
     }
@@ -39,7 +39,7 @@
 
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #e2e8f0;
+      background-color: #dcfce7;
       color: var(--text);
       line-height: 1.5;
       width: 100%;
@@ -75,6 +75,7 @@
       display: flex;
       align-items: center;
       gap: 0.65rem;
+      min-width: 0;
     }
 
     .topbar-logo {
@@ -88,6 +89,126 @@
       justify-content: center;
       flex-shrink: 0;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+      padding: 0;
+      border: 0;
+      cursor: pointer;
+    }
+
+    .topbar-logo:focus-visible {
+      outline: 3px solid #bbf7d0;
+      outline-offset: 3px;
+    }
+
+    .account-menu-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .account-menu {
+      position: absolute;
+      top: calc(100% + 0.7rem);
+      left: 0;
+      z-index: 180;
+      width: min(290px, calc(100vw - 20px));
+      padding: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #ffffff;
+      color: var(--text);
+      box-shadow: var(--shadow-md);
+    }
+
+    .account-menu-label {
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .account-menu-store-name {
+      margin: 0.12rem 0 0.55rem;
+      overflow-wrap: anywhere;
+      color: var(--primary-dark);
+      font-size: 0.95rem;
+      font-weight: 800;
+    }
+
+    .account-menu-account {
+      display: block;
+      margin-top: 0.12rem;
+      overflow-wrap: anywhere;
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .account-menu-divider {
+      height: 1px;
+      margin: 0.75rem 0;
+      border: 0;
+      background: var(--border);
+    }
+
+    .account-menu-action {
+      width: 100%;
+      margin-top: 0.55rem;
+      padding: 0.55rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: #ffffff;
+      color: var(--primary);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .account-menu-action:hover {
+      background: var(--primary-light);
+    }
+
+    .account-menu-action.logout {
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .account-menu-action.logout:hover {
+      background: var(--danger-bg);
+    }
+
+    .store-name-dialog {
+      position: fixed;
+      inset: 0;
+      z-index: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    .store-name-dialog-card {
+      width: min(100%, 400px);
+      padding: 1.1rem;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: #ffffff;
+      box-shadow: var(--shadow-md);
+    }
+
+    .store-name-dialog-title {
+      margin-bottom: 0.75rem;
+      color: var(--primary);
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .store-name-dialog-error {
+      margin-top: 0.4rem;
+      color: var(--danger-text);
+      font-size: 0.78rem;
     }
 
     .topbar-logo svg {
@@ -225,7 +346,7 @@
 
     /* Grafik Batang Harian di Home */
     .daily-chart-card {
-      background-color: var(--surface);
+      background-color: #dcfce7;
       border-radius: 16px;
       padding: 1rem;
       box-shadow: var(--shadow-sm);
@@ -298,7 +419,7 @@
 
     /* App Card Standard */
     .app-card {
-      background-color: var(--surface);
+      background-color: #dcfce7;
       border-radius: 16px;
       padding: 1rem;
       box-shadow: var(--shadow-sm);
@@ -323,7 +444,7 @@
     /* Segmented Control */
     .segmented-control {
       display: flex;
-      background-color: #e2e8f0;
+      background-color: #bbf7d0;
       padding: 4px;
       border-radius: 12px;
       margin-bottom: 0.85rem;
@@ -518,8 +639,8 @@
 
     /* Aksi Cepat Pencarian Huruf / Suara di Transaksi */
     .quick-suggest-box {
-      background-color: #f8fafc;
-      border: 1px solid var(--border);
+      background-color: #dcfce7;
+      border: 1px solid #86efac;
       border-radius: 12px;
       padding: 0.55rem;
       margin-bottom: 0.65rem;
@@ -660,8 +781,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
-      background-color: #f8fafc;
-      border: 1px solid var(--border);
+      background-color: #dcfce7;
+      border: 1px solid #86efac;
       border-radius: 12px;
       padding: 0.65rem 0.75rem;
     }
@@ -942,8 +1063,8 @@
     }
 
     .report-pill {
-      background-color: #f8fafc;
-      border: 1px solid var(--border);
+      background-color: #dcfce7;
+      border: 1px solid #86efac;
       border-radius: 10px;
       padding: 0.5rem 0.65rem;
     }
@@ -995,7 +1116,7 @@
       width: 100%;
       max-width: 540px;
       height: 68px;
-      background-color: #ffffff;
+      background-color: var(--surface);
       border-top: 1px solid var(--border);
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -1147,12 +1268,6 @@
       border-color: var(--danger-border);
       background: var(--danger-bg);
       color: var(--danger-text);
-    }
-
-    #accountEmail {
-      max-width: 150px;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .auth-actions {
@@ -1320,23 +1435,44 @@
 
   <div class="app-shell hidden" id="appShell">
     <!-- App Top Header -->
-    <header class="app-topbar">
+    <header class="app-topbar" id="appTopbar">
       <div class="topbar-brand">
-        <div class="topbar-logo">
-          <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
-          </svg>
+        <div class="account-menu-wrap">
+          <button type="button" class="topbar-logo" id="accountMenuToggle" aria-label="Buka menu toko dan akun" aria-haspopup="true" aria-expanded="false" aria-controls="accountMenu">
+            <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+            </svg>
+          </button>
+          <div class="account-menu hidden" id="accountMenu">
+            <div class="account-menu-label">Nama toko</div>
+            <div class="account-menu-store-name" id="accountMenuStoreName">Nama Toko</div>
+            <button type="button" class="account-menu-action" id="openStoreNameEditor">Ganti nama toko</button>
+            <hr class="account-menu-divider">
+            <div class="account-menu-account" id="accountEmail"></div>
+            <button type="button" class="account-menu-action logout" id="logoutButton">Keluar</button>
+          </div>
         </div>
         <div>
           <div class="topbar-title" data-store-name>Nama Toko</div>
           <div class="topbar-sub" id="topbarDateSub">Catatan Warung &bull; 24 Jam</div>
         </div>
       </div>
-      <div class="topbar-actions">
-        <span class="topbar-badge" id="accountEmail"></span>
-        <button type="button" class="topbar-badge" id="logoutButton" style="cursor:pointer;" onclick="firebaseLogout()">Keluar</button>
-      </div>
     </header>
+
+    <div class="store-name-dialog hidden" id="storeNameDialog" role="dialog" aria-modal="true" aria-labelledby="storeNameDialogTitle">
+      <form class="store-name-dialog-card" id="storeNameForm">
+        <h2 class="store-name-dialog-title" id="storeNameDialogTitle">Ganti nama toko</h2>
+        <div class="form-group">
+          <label class="form-label" for="storeNameInput">Nama toko</label>
+          <input class="form-control" id="storeNameInput" type="text" maxlength="80" autocomplete="organization" required>
+          <div class="store-name-dialog-error hidden" id="storeNameError" role="alert"></div>
+        </div>
+        <div class="auth-actions">
+          <button type="submit" class="btn-primary" id="saveStoreName">Simpan nama</button>
+          <button type="button" class="btn-outline" id="cancelStoreName">Batal</button>
+        </div>
+      </form>
+    </div>
 
     <!-- =========================================================
          MENU 1: HOME (SALDO & GRAFIK HARIAN)
@@ -1890,6 +2026,8 @@
           ? currentStoreName.toLocaleUpperCase("id-ID")
           : currentStoreName;
       });
+      const menuStoreName = document.getElementById("accountMenuStoreName");
+      if (menuStoreName) menuStoreName.textContent = currentStoreName;
       document.getElementById("printReportHeading").textContent =
         `Laporan Semua Transaksi ${currentStoreName}`;
     }
@@ -2684,6 +2822,7 @@
     // =========================================================================
     function switchAppView(viewName) {
       ensureDailyCycleReset(false);
+      document.getElementById("appTopbar").classList.toggle("hidden", viewName !== "home");
 
       document.querySelectorAll(".app-view").forEach((el) => el.classList.remove("active"));
       document.querySelectorAll(".bnav-item").forEach((btn) => btn.classList.remove("active"));
@@ -3730,6 +3869,13 @@
       const authGate = document.getElementById("authGate");
       const appShell = document.getElementById("appShell");
       const retryFirebaseLoad = document.getElementById("retryFirebaseLoad");
+      const accountMenuToggle = document.getElementById("accountMenuToggle");
+      const accountMenu = document.getElementById("accountMenu");
+      const storeNameDialog = document.getElementById("storeNameDialog");
+      const storeNameForm = document.getElementById("storeNameForm");
+      const storeNameInput = document.getElementById("storeNameInput");
+      const storeNameError = document.getElementById("storeNameError");
+      const saveStoreNameButton = document.getElementById("saveStoreName");
       const authStorageOwnerKey = "kasir_warung_owner_uid_v1";
       const legacyMigrationOwnerKey = "kasir_warung_legacy_migration_owner_v1";
 
@@ -3766,6 +3912,75 @@
           button.disabled = busy;
         });
       }
+
+      function closeAccountMenu() {
+        accountMenu.classList.add("hidden");
+        accountMenuToggle.setAttribute("aria-expanded", "false");
+      }
+
+      function closeStoreNameDialog() {
+        storeNameDialog.classList.add("hidden");
+        storeNameError.textContent = "";
+        storeNameError.classList.add("hidden");
+      }
+
+      accountMenuToggle.addEventListener("click", () => {
+        const isOpening = accountMenu.classList.contains("hidden");
+        accountMenu.classList.toggle("hidden", !isOpening);
+        accountMenuToggle.setAttribute("aria-expanded", String(isOpening));
+      });
+
+      document.addEventListener("click", (event) => {
+        if (!accountMenu.contains(event.target) && !accountMenuToggle.contains(event.target)) {
+          closeAccountMenu();
+        }
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        if (!storeNameDialog.classList.contains("hidden")) {
+          closeStoreNameDialog();
+        } else {
+          closeAccountMenu();
+        }
+      });
+
+      document.getElementById("openStoreNameEditor").addEventListener("click", () => {
+        storeNameInput.value = document.getElementById("accountMenuStoreName").textContent.trim();
+        closeAccountMenu();
+        storeNameDialog.classList.remove("hidden");
+        storeNameInput.focus();
+        storeNameInput.select();
+      });
+
+      document.getElementById("cancelStoreName").addEventListener("click", closeStoreNameDialog);
+
+      storeNameForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const storeName = storeNameInput.value.trim();
+        if (!storeName) {
+          storeNameError.textContent = "Nama toko tidak boleh kosong.";
+          storeNameError.classList.remove("hidden");
+          storeNameInput.focus();
+          return;
+        }
+
+        saveStoreNameButton.disabled = true;
+        storeNameError.textContent = "";
+        storeNameError.classList.add("hidden");
+        try {
+          await window.firebaseCloud.updateStoreName(storeName);
+          window.applyStoreName(storeName);
+          closeStoreNameDialog();
+          window.showToast("Nama toko berhasil diperbarui.");
+        } catch (error) {
+          console.error("Gagal memperbarui nama toko:", error);
+          storeNameError.textContent = explainFirebaseError(error);
+          storeNameError.classList.remove("hidden");
+        } finally {
+          saveStoreNameButton.disabled = false;
+        }
+      });
 
       function safeDocumentId(value) {
         return String(value || `legacy-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
@@ -4099,11 +4314,13 @@
             try {
               await signOut(auth);
               window.clearLocalAppData();
+              closeAccountMenu();
             } catch (error) {
               console.error("Gagal keluar dari akun:", error);
               setAuthMessage(explainFirebaseError(error), true);
             }
           };
+          document.getElementById("logoutButton").addEventListener("click", () => window.firebaseLogout());
           document.getElementById("logoutUnverified").addEventListener("click", () => window.firebaseLogout());
           retryFirebaseLoad.addEventListener("click", () => {
             if (auth.currentUser) handleAuthenticatedUser(auth.currentUser);
@@ -4136,6 +4353,14 @@
               await setDoc(
                 doc(db, "users", user.uid, "receipts", safeDocumentId(receipt.id)),
                 receipt
+              );
+            },
+            async updateStoreName(storeName) {
+              const user = requireVerifiedUser();
+              await setDoc(
+                doc(db, "users", user.uid),
+                { storeName, updatedAt: Date.now() },
+                { merge: true }
               );
             }
           };
