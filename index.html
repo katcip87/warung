@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f3f22">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Toko Husna Ceria &bull; Catatan Toko Kelontong</title>
+  <title>Catatan Toko Kelontong</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -121,7 +121,7 @@
       padding: 0.28rem 0.6rem;
       border-radius: 999px;
       white-space: nowrap;
-      cursor: pointer;
+      cursor: default;
     }
 
     .topbar-badge.offline {
@@ -488,27 +488,32 @@
       color: #b91c1c;
     }
 
-    .camera-api-row {
+    .barcode-scanner {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      margin-top: 0.35rem;
-      padding-top: 0.3rem;
-      border-top: 1px dashed var(--border);
-      font-size: 0.72rem;
-      color: var(--muted);
+      justify-content: center;
+      gap: 0.85rem;
+      padding: 1rem;
+      background: rgba(15, 23, 42, 0.96);
+      color: #ffffff;
+      text-align: center;
     }
 
-    .btn-link-mini {
-      background: none;
-      border: none;
-      color: var(--primary);
-      font-family: inherit;
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-decoration: underline;
-      cursor: pointer;
+    .barcode-scanner video {
+      width: min(100%, 480px);
+      max-height: 60vh;
+      border: 2px solid rgba(255, 255, 255, 0.6);
+      border-radius: 14px;
+      object-fit: cover;
+    }
+
+    .barcode-scanner-status {
+      max-width: 480px;
+      font-size: 0.9rem;
     }
 
     /* Aksi Cepat Pencarian Huruf / Suara di Transaksi */
@@ -1098,6 +1103,64 @@
       display: none !important;
     }
 
+    .auth-gate {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: var(--bg);
+    }
+
+    .auth-card {
+      width: min(100%, 440px);
+      padding: 1.25rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .auth-title {
+      margin-bottom: 0.35rem;
+      color: var(--primary);
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+
+    .auth-description,
+    .auth-message {
+      margin-bottom: 0.85rem;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .auth-message {
+      padding: 0.65rem 0.75rem;
+      border: 1px solid var(--info-border);
+      border-radius: 10px;
+      background: var(--info-bg);
+      color: var(--primary-dark);
+    }
+
+    .auth-message.error {
+      border-color: var(--danger-border);
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    #accountEmail {
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .auth-actions {
+      display: grid;
+      gap: 0.55rem;
+      margin-top: 0.75rem;
+    }
+
     /* Print Styles - Kolom Kompak agar Muat Banyak dalam 1 Lembar */
     @media print {
       @page {
@@ -1189,7 +1252,59 @@
 
   <div class="toast" id="toastMsg">Tersimpan!</div>
 
-  <div class="app-shell">
+  <main class="auth-gate" id="authGate">
+    <section class="auth-card">
+      <h1 class="auth-title">Catatan Toko</h1>
+      <p class="auth-description">Masuk untuk membuka catatan toko yang tersimpan di cloud.</p>
+      <div class="auth-message" id="authMessage" role="status">Menghubungkan ke Firebase...</div>
+      <button type="button" class="btn-outline hidden" id="retryFirebaseLoad">Ulangi memuat catatan</button>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label class="form-label" for="loginEmail">Email</label>
+          <input class="form-control" id="loginEmail" type="email" autocomplete="email" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="loginPassword">Kata sandi</label>
+          <input class="form-control" id="loginPassword" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="auth-actions">
+          <button type="submit" class="btn-primary" id="loginSubmit">Masuk</button>
+          <button type="button" class="btn-outline" id="showRegister">Buat akun baru</button>
+        </div>
+      </form>
+
+      <form id="registerForm" class="hidden">
+        <div class="form-group">
+          <label class="form-label" for="registerStoreName">Nama Toko</label>
+          <input class="form-control" id="registerStoreName" type="text" maxlength="80" autocomplete="organization" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="registerEmail">Email</label>
+          <input class="form-control" id="registerEmail" type="email" autocomplete="email" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="registerPassword">Kata sandi (minimal 6 karakter)</label>
+          <input class="form-control" id="registerPassword" type="password" minlength="6" autocomplete="new-password" required>
+        </div>
+        <div class="auth-actions">
+          <button type="submit" class="btn-primary" id="registerSubmit">Daftar dan kirim verifikasi</button>
+          <button type="button" class="btn-outline" id="showLogin">Kembali ke login</button>
+        </div>
+      </form>
+
+      <section id="verifyEmailSection" class="hidden">
+        <p class="auth-description">Buka tautan verifikasi yang dikirim ke <strong id="verifyEmailAddress"></strong>. Setelah itu tekan tombol di bawah.</p>
+        <div class="auth-actions">
+          <button type="button" class="btn-primary" id="checkVerification">Saya sudah verifikasi</button>
+          <button type="button" class="btn-outline" id="resendVerification">Kirim ulang email</button>
+          <button type="button" class="btn-outline" id="logoutUnverified">Keluar</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div class="app-shell hidden" id="appShell">
     <!-- App Top Header -->
     <header class="app-topbar">
       <div class="topbar-brand">
@@ -1199,14 +1314,13 @@
           </svg>
         </div>
         <div>
-          <div class="topbar-title">Toko Husna Ceria</div>
+          <div class="topbar-title" data-store-name>Nama Toko</div>
           <div class="topbar-sub" id="topbarDateSub">Catatan Warung &bull; 24 Jam</div>
         </div>
       </div>
       <div class="topbar-actions">
-        <button type="button" class="topbar-badge" id="syncBadge" onclick="syncFromAppsScript(true)">
-          Sync Sheet
-        </button>
+        <span class="topbar-badge" id="accountEmail"></span>
+        <button type="button" class="topbar-badge" id="logoutButton" style="cursor:pointer;" onclick="firebaseLogout()">Keluar</button>
       </div>
     </header>
 
@@ -1216,7 +1330,7 @@
     <div id="view-home" class="app-view active">
       <div class="hero-wallet">
         <div class="wallet-label">
-          <span>Sisa Saldo Kas Toko Husna Ceria</span>
+          <span>Sisa Saldo Kas <span data-store-name>Nama Toko</span></span>
           <span>IDR</span>
         </div>
         <div class="wallet-saldo" id="heroSaldo">Rp 0</div>
@@ -1241,7 +1355,7 @@
           <h2 class="card-title">Grafik Pemasukan Harian</h2>
           <span style="font-size:0.72rem; font-weight:700; color:var(--primary);">7 Hari</span>
         </div>
-        <div class="daily-chart-sub">Total penjualan harian Toko Husna Ceria (Rp)</div>
+        <div class="daily-chart-sub">Total penjualan harian <span data-store-name>Nama Toko</span> (Rp)</div>
 
         <div class="bar-chart-scroll">
           <div class="bar-chart-stage" id="homeDailyChart"></div>
@@ -1250,7 +1364,7 @@
     </div>
 
     <!-- =========================================================
-         MENU 2: KATALOG (URUT A-Z + SUARA & KAMERA STRUK/PRODUK TANPA QTY)
+         MENU 2: KATALOG (URUT A-Z + SUARA & PEMINDAI BARCODE)
     ========================================================== -->
     <div id="view-katalog" class="app-view">
       <div class="app-card">
@@ -1261,7 +1375,7 @@
           </button>
         </div>
 
-        <!-- Aksi Cepat Input Suara & Kamera (Baca Struk / Produk Satuan tanpa Qty) -->
+        <!-- Aksi cepat input suara dan pemindaian barcode -->
         <div class="katalog-quick-tools">
           <div class="katalog-quick-btns">
             <button type="button" class="btn-voice" id="btnVoiceKatalog" onclick="startVoiceKatalogInput()">
@@ -1273,24 +1387,22 @@
             </button>
             <button type="button" class="btn-camera" id="btnCameraKatalog" onclick="triggerKatalogCamera()">
               <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 5v14M8 5v14M12 5v14M15 5v14M20 5v14"/>
               </svg>
-              <span id="btnCameraKatalogLabel">Kamera / Struk</span>
+              <span id="btnCameraKatalogLabel">Scan Barcode</span>
             </button>
-            <input type="file" id="katCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleKatalogCameraCapture(event)">
           </div>
           <div class="voice-hint-msg" id="voiceKatalogStatusMsg">
-            Ucapkan <strong>&ldquo;Beras Ramos 5 kg sak 74000&rdquo;</strong> atau tekan <strong>Kamera / Struk</strong> untuk memotret struk belanja atau produk (hanya membaca satuan &amp; harga, tanpa qty).
-          </div>
-          <div class="camera-api-row">
-            <span class="gemini-key-status-lbl">Gemini API: Belum diatur</span>
-            <button type="button" class="btn-link-mini" onclick="promptGeminiApiKey()">Atur API Key</button>
+            Ucapkan nama barang, satuan, dan harga, atau pindai kode batang untuk mengisi kode barcode.
           </div>
         </div>
 
         <form id="katalogFormBox" class="hidden" style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:0.75rem; margin-bottom:0.8rem;" onsubmit="saveKatalogItem(event)">
           <input type="hidden" id="editKatalogIdx" value="-1">
+          <div class="form-group">
+            <label class="form-label">Kode Barcode (opsional)</label>
+            <input type="text" class="form-control" id="katBarcode" placeholder="Pindai atau ketik kode barcode">
+          </div>
           <div class="form-group">
             <label class="form-label">Nama Barang</label>
             <input type="text" class="form-control" id="katNama" placeholder="Contoh: Beras Ramos 5kg" required>
@@ -1306,7 +1418,7 @@
             </div>
           </div>
           <div style="display:flex; gap:0.5rem;">
-            <button type="submit" class="btn-primary" id="btnSaveKatalog">Simpan ke Sheet</button>
+            <button type="submit" class="btn-primary" id="btnSaveKatalog">Simpan Barang</button>
             <button type="button" class="btn-outline" style="width:auto;" onclick="cancelEditKatalog()">Batal</button>
           </div>
         </form>
@@ -1315,14 +1427,14 @@
           <input type="search" class="form-control" id="katalogSearchInput" placeholder="Cari nama barang di katalog..." oninput="renderKatalogList()">
         </div>
 
-        <div class="transparansi-status" id="katalogStatus">Memuat katalog dari sheet StokBarang...</div>
+        <div class="transparansi-status" id="katalogStatus">Memuat katalog dari penyimpanan perangkat...</div>
 
         <div class="catalog-list" id="katalogListBody"></div>
       </div>
     </div>
 
     <!-- =========================================================
-         MENU 3: TRANSAKSI (TOMBOL TENGAH MENONJOL + SUARA + KAMERA STRUK + PRINT)
+         MENU 3: TRANSAKSI (TOMBOL TENGAH MENONJOL + SUARA + PEMINDAI BARCODE + PRINT)
     ========================================================== -->
     <div id="view-transaksi" class="app-view">
       <div class="app-card">
@@ -1341,9 +1453,9 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Nama Barang (Ketik, Suara, atau Potret Barang / Struk)</label>
+          <label class="form-label">Nama Barang (Ketik, Suara, atau Barcode)</label>
           <div class="input-voice-row">
-            <input type="text" class="form-control" id="trxCatalogSelect" autocomplete="off" placeholder="Ketik, Suara, atau Kamera..." oninput="onTrxKeywordInput()">
+            <input type="text" class="form-control" id="trxCatalogSelect" autocomplete="off" placeholder="Ketik atau pindai barcode..." oninput="onTrxKeywordInput()">
             <button type="button" class="btn-voice" id="btnVoiceInput" onclick="startVoiceCatalogSearch()">
               <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
@@ -1353,19 +1465,13 @@
             </button>
             <button type="button" class="btn-camera" id="btnCameraInput" onclick="triggerTrxCamera()">
               <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 5v14M8 5v14M12 5v14M15 5v14M20 5v14"/>
               </svg>
-              <span id="btnCameraLabel">Kamera</span>
+              <span id="btnCameraLabel">Scan Barcode</span>
             </button>
-            <input type="file" id="trxCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleTrxCameraCapture(event)">
           </div>
           <div class="voice-hint-msg" id="voiceStatusMsg">
-            Ucapkan <strong>&ldquo;kopi kapal api 5 sachet&rdquo;</strong> atau tekan <strong>Kamera</strong> untuk memotret barang belanjaan maupun <strong>struk kulakan</strong>.
-          </div>
-          <div class="camera-api-row">
-            <span class="gemini-key-status-lbl">Gemini API: Belum diatur</span>
-            <button type="button" class="btn-link-mini" onclick="promptGeminiApiKey()">Atur API Key</button>
+            Pindai kode batang barang yang sudah terdaftar di katalog, atau isi nama barang secara manual.
           </div>
         </div>
 
@@ -1442,7 +1548,7 @@
         </div>
 
         <button type="button" class="btn-primary" id="btnSubmitTrx" onclick="submitTransaction()">
-          Simpan Transaksi ke Sheet
+          Simpan Transaksi
         </button>
 
         <button type="button" class="btn-print-inline" onclick="printCurrentCartReceipt()">
@@ -1477,7 +1583,7 @@
           <input type="search" class="form-control" id="riwayatSearchInput" placeholder="Cari barang transaksi hari ini..." oninput="resetRiwayatPageAndRender()">
         </div>
 
-        <div class="transparansi-status" id="statusText">Catatan aktif 24 jam (reset otomatis pukul 00:00). Semua arsip ada di menu Laporan.</div>
+        <div class="transparansi-status" id="statusText">Riwayat menampilkan transaksi hari ini. Semua arsip tersimpan di perangkat dan tersedia di menu Laporan.</div>
 
         <div class="table-wrap">
           <table>
@@ -1510,7 +1616,7 @@
     </div>
 
     <!-- =========================================================
-         MENU 5: LAPORAN (SEMUA TRANSAKSI SHEET: HARI, MINGGU, BULAN & STRUK)
+         MENU 5: LAPORAN (SEMUA TRANSAKSI: HARI, MINGGU, BULAN & STRUK)
     ========================================================== -->
     <div id="view-print" class="app-view">
       <div class="app-card">
@@ -1536,7 +1642,7 @@
 
           <div class="receipt-paper" id="receiptPaper">
             <div class="receipt-center">
-              <div style="font-weight:800; font-size:0.95rem;">TOKO HUSNA CERIA</div>
+              <div style="font-weight:800; font-size:0.95rem;" data-store-name data-store-name-format="upper">NAMA TOKO</div>
               <div style="font-size:0.72rem;">Catatan Harian &amp; Kasir Toko</div>
               <div style="font-size:0.72rem;" id="rcpDate">-</div>
             </div>
@@ -1568,7 +1674,7 @@
           </button>
         </div>
 
-        <!-- MODE B: SEMUA TRANSAKSI SHEET (PILIHAN HARI, MINGGU, BULAN) -->
+        <!-- MODE B: SEMUA TRANSAKSI (PILIHAN HARI, MINGGU, BULAN) -->
         <div id="printLaporanSection" class="hidden">
           <div class="no-print" style="margin-bottom:0.75rem;">
             <div class="form-row-2" style="margin-bottom:0.5rem;">
@@ -1583,7 +1689,7 @@
               <div>
                 <label class="form-label">Rentang Waktu</label>
                 <select class="form-control" id="printPeriodeFilter" onchange="renderPrintLaporan()">
-                  <option value="semua">Semua Waktu (Sheet)</option>
+                  <option value="semua">Semua Waktu</option>
                   <option value="hari_ini">Hari Ini</option>
                   <option value="minggu_ini">Minggu Ini (7 Hari)</option>
                 </select>
@@ -1616,7 +1722,7 @@
           </div>
 
           <div style="margin-bottom:0.55rem;">
-            <div style="font-size:0.88rem; font-weight:800; color:var(--primary);" id="printReportHeading">Laporan Semua Transaksi Toko Husna Ceria</div>
+            <div style="font-size:0.88rem; font-weight:800; color:var(--primary);" id="printReportHeading">Laporan Semua Transaksi Nama Toko</div>
             <div style="font-size:0.74rem; color:var(--muted);" id="printReportSub">-</div>
           </div>
 
@@ -1705,26 +1811,25 @@
     </nav>
   </div>
 
+  <div class="barcode-scanner hidden" id="barcodeScanner" role="dialog" aria-modal="true" aria-labelledby="barcodeScannerTitle">
+    <h2 id="barcodeScannerTitle">Pindai Barcode</h2>
+    <video id="barcodeScannerVideo" autoplay muted playsinline></video>
+    <div class="barcode-scanner-status" id="barcodeScannerStatus">Arahkan kamera ke kode batang barang.</div>
+    <button type="button" class="btn-outline" style="max-width:480px; background:#fff;" onclick="stopBarcodeScanner()">Tutup Pemindai</button>
+  </div>
+
   <script>
     // =========================================================================
-    // KONFIGURASI GOOGLE APPS SCRIPT WEB APP & GEMINI API
+    // KONFIGURASI PENYIMPANAN LOKAL
     // =========================================================================
-    const APPS_SCRIPT_URL =
-      "https://script.google.com/macros/s/AKfycbzbPW1JjsVdGg-XZYaHNUlJ2Qb-WP_gpXIhr0JY_ul3RzzkNPHZTGVmeTWmDgHY0gYi/exec";
-
     const STORAGE_KEYS = {
       activeDate: "kasir_warung_active_date_v3",
       cacheIn: "kasir_warung_cache_in_v3",
       cacheOut: "kasir_warung_cache_out_v3",
       cacheKatalog: "kasir_warung_cache_katalog_v3",
       receipts: "kasir_warung_receipts_v3",
-      geminiKey: "toko_husna_gemini_api_key_v1"
+      ownerUid: "kasir_warung_owner_uid_v1"
     };
-    const GEMINI_VISION_MODELS = [
-      "gemini-2.5-flash",
-      "gemini-flash-latest"
-    ];
-
 
     const HARI_ID = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
     const BULAN_ID = [
@@ -1755,6 +1860,25 @@
     let activeRecognition = null;
     let activeKatalogRecognition = null;
     let katalogUidCounter = 0;
+    let barcodeDetector = null;
+    let barcodeStream = null;
+    let barcodeScanFrame = null;
+    let barcodeScanMode = null;
+    let barcodeScanSession = 0;
+    let barcodeDetectionPending = false;
+    let currentStoreName = "Nama Toko";
+
+    function applyStoreName(name) {
+      currentStoreName = String(name || "").trim() || "Nama Toko";
+      document.title = `${currentStoreName} • Catatan Toko Kelontong`;
+      document.querySelectorAll("[data-store-name]").forEach((el) => {
+        el.textContent = el.dataset.storeNameFormat === "upper"
+          ? currentStoreName.toLocaleUpperCase("id-ID")
+          : currentStoreName;
+      });
+      document.getElementById("printReportHeading").textContent =
+        `Laporan Semua Transaksi ${currentStoreName}`;
+    }
 
     function createKatalogUid() {
       katalogUidCounter += 1;
@@ -1771,7 +1895,7 @@
     }
 
     // =========================================================================
-    // SIKLUS HARIAN 24 JAM (00:00 - 00:00 RESET CATATAN HARIAN LOKAL)
+    // SIKLUS HARIAN 24 JAM (CATATAN LAMA TETAP TERSIMPAN)
     // =========================================================================
     function getTodayISO() {
       const now = new Date();
@@ -1787,13 +1911,6 @@
 
       if (storedDate !== todayISO) {
         localStorage.setItem(STORAGE_KEYS.activeDate, todayISO);
-        localStorage.setItem(STORAGE_KEYS.cacheIn, "[]");
-        localStorage.setItem(STORAGE_KEYS.cacheOut, "[]");
-        localStorage.setItem(STORAGE_KEYS.receipts, "[]");
-
-        dataPemasukan = [];
-        dataPengeluaran = [];
-        savedReceipts = [];
         cartItems = [];
 
         initDefaultDateAndDay();
@@ -1801,8 +1918,7 @@
         refreshAllViews();
 
         if (!silent) {
-          showToast("Hari baru (00:00)! Catatan harian dimulai dari nol.");
-          syncFromAppsScript(false);
+          showToast("Hari baru! Transaksi sebelumnya tetap tersimpan.");
         }
         return true;
       }
@@ -1814,7 +1930,7 @@
       dataPemasukan = JSON.parse(localStorage.getItem(STORAGE_KEYS.cacheIn) || "[]");
       dataPengeluaran = JSON.parse(localStorage.getItem(STORAGE_KEYS.cacheOut) || "[]");
       const rawKat = JSON.parse(localStorage.getItem(STORAGE_KEYS.cacheKatalog) || "[]");
-      dataKatalog = rawKat.map((item, idx) => normalizeStokRow(item, item.source || "sheet", idx));
+      dataKatalog = rawKat.map((item) => normalizeStokRow(item));
       sortKatalogAZ();
       savedReceipts = JSON.parse(localStorage.getItem(STORAGE_KEYS.receipts) || "[]");
     }
@@ -1825,402 +1941,14 @@
       }, 30000);
     }
 
-    // =========================================================================
-    // GEMINI VISION API (KAMERA TRANSAKSI & KAMERA KATALOG / STRUK)
-    // =========================================================================
-    function getGeminiApiKey() {
-      return (localStorage.getItem(STORAGE_KEYS.geminiKey) || "").trim();
-    }
-
-    function updateGeminiKeyStatusUI() {
-      const key = getGeminiApiKey();
-      document.querySelectorAll(".gemini-key-status-lbl").forEach((el) => {
-        el.textContent = key ? "Gemini API: Aktif (tersimpan di HP)" : "Gemini API: Belum diatur";
-      });
-    }
-
-    function promptGeminiApiKey() {
-      const current = getGeminiApiKey();
-      const input = window.prompt("Masukkan Gemini API Key (disimpan di browser HP ini):", current);
-      if (input === null) return;
-      const trimmed = input.trim();
-      if (trimmed) {
-        localStorage.setItem(STORAGE_KEYS.geminiKey, trimmed);
-        showToast("Gemini API Key tersimpan!");
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.geminiKey);
-        showToast("Gemini API Key dihapus");
-      }
-      updateGeminiKeyStatusUI();
-    }
-
-    function compressImageToBase64(file, maxWidth = 800, quality = 0.7) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-            const width = Math.round(img.width * scale);
-            const height = Math.round(img.height * scale);
-
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, width, height);
-
-            const dataUrl = canvas.toDataURL("image/jpeg", quality);
-            const base64Data = dataUrl.split(",")[1] || "";
-            resolve({ base64Data, mimeType: "image/jpeg" });
-          };
-          img.onerror = () => reject(new Error("Gagal memuat foto"));
-          img.src = e.target.result;
-        };
-        reader.onerror = () => reject(new Error("Gagal membaca file foto"));
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function callGeminiVisionJSON(base64Data, mimeType, promptText) {
-      const apiKey = getGeminiApiKey();
-      if (!apiKey) throw new Error("API Key Gemini belum diatur");
-
-      let lastError = null;
-
-      for (const rawModel of GEMINI_VISION_MODELS) {
-        const cleanModel = String(rawModel || "").replace(/^models\//i, "").trim();
-        if (!cleanModel) continue;
-
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-        let response;
-        try {
-          response = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: promptText },
-                    { inline_data: { mime_type: mimeType, data: base64Data } }
-                  ]
-                }
-              ],
-              generationConfig: {
-                temperature: 0.2,
-                responseMimeType: "application/json"
-              }
-            })
-          });
-        } catch (networkErr) {
-          throw new Error("Koneksi ke server Gemini gagal (cek internet, VPN/AdGuard, atau jaringan HP)");
-        }
-
-                if (response.status === 404 || response.status === 503 || response.status === 429) {
-          const errText = await response.text();
-          lastError = new Error(`Model ${cleanModel} merespons (${response.status}): ${errText.slice(0, 120)}`);
-          continue;
-        }
-
-        if (response.status === 503 || response.status === 429) {
-          const errText = await response.text();
-          lastError = new Error(`Model ${cleanModel} sedang padat (${response.status}): ${errText.slice(0, 100)}`);
-          continue;
-        }
-
-        if (!response.ok) {
-          const errText = await response.text();
-          throw new Error(`Gemini API error (${response.status}): ${errText.slice(0, 140)}`);
-        }
-
-        const data = await response.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
-        const cleanedJson = rawText
-          .replace(/^```json\s*/i, "")
-          .replace(/^```\s*/i, "")
-          .replace(/```$/i, "")
-          .trim();
-
-        return JSON.parse(cleanedJson);
-      }
-
-      throw lastError || new Error("Semua model Gemini sedang sibuk, coba lagi sebentar.");
-    }
-
-    // --- KAMERA DI TRANSAKSI (FOTO BARANG ATAU STRUK BELANJA SEKALIGUS) ---
+    // --- PEMINDAI BARCODE TRANSAKSI ---
     function triggerTrxCamera() {
-      if (!getGeminiApiKey()) {
-        promptGeminiApiKey();
-        if (!getGeminiApiKey()) return;
-      }
-      const fileInput = document.getElementById("trxCameraInput");
-      if (fileInput) {
-        fileInput.value = "";
-        fileInput.click();
-      }
+      startBarcodeScanner("transaksi");
     }
 
-    async function detectTrxItemsWithGemini(base64Data, mimeType) {
-      const catalogRingkas = (dataKatalog || []).slice(0, 150).map((k) => ({
-        namaBarang: k.namaBarang,
-        satuan: k.satuan,
-        hargaSatuan: k.hargaSatuan
-      }));
-
-      const promptText = [
-        "Kamu adalah asisten kasir toko kelontong di Indonesia (Toko Husna Ceria).",
-        "Foto ini bisa berupa kumpulan fisik barang belanjaan ATAU foto struk/nota belanja (cetak maupun tulis tangan).",
-        "Ekstrak semua item barang yang ada pada foto/struk beserta jumlah (qty), satuan, dan harga satuan per item.",
-        "Jangan masukkan baris total, subtotal, pajak, diskon umum, tunai, atau kembalian sebagai item.",
-        "Cocokkan nama barang dengan Katalog Toko jika sesuai; jika tidak ada di katalog, tulis nama barang yang jelas dan rapi.",
-        "Kembalikan HANYA array JSON valid tanpa markdown/penjelasan tambahan, dengan format tiap elemen:",
-        '{"namaBarang":"...","qty":1,"satuan":"Pcs","hargaSatuan":0}',
-        "Aturan hargaSatuan: jika pada struk tertera harga satuan pakai angka tersebut (jika hanya ada total harga baris, bagi dengan qty); jika foto fisik barang gunakan hargaSatuan dari Katalog Toko atau 0 jika tidak ada.",
-        "Katalog Toko (JSON): " + JSON.stringify(catalogRingkas)
-      ].join("\n");
-
-      const parsed = await callGeminiVisionJSON(base64Data, mimeType, promptText);
-      if (!Array.isArray(parsed)) {
-        throw new Error("Format respons AI bukan daftar item");
-      }
-      return parsed;
-    }
-
-    function appendDetectedItemsToCart(items) {
-      let addedCount = 0;
-
-      items.forEach((raw) => {
-        const namaBarang = String(raw.namaBarang || "").trim();
-        if (!namaBarang) return;
-
-        const qty = Math.max(0.1, parseNumber(raw.qty) || 1);
-        const catalogMatch = dataKatalog.find(
-          (k) => k.namaBarang.toLowerCase() === namaBarang.toLowerCase()
-        );
-
-        const satuan = normalizeUnitName(raw.satuan || catalogMatch?.satuan || "Pcs");
-        const hargaSatuan =
-          parseNumber(raw.hargaSatuan) > 0
-            ? parseNumber(raw.hargaSatuan)
-            : Number(catalogMatch?.hargaSatuan) || 0;
-        const jumlah = Math.round(qty * hargaSatuan);
-
-        const existingIdx = cartItems.findIndex(
-          (c) =>
-            c.namaBarang.toLowerCase() === namaBarang.toLowerCase() &&
-            c.hargaSatuan === hargaSatuan &&
-            c.satuan.toLowerCase() === satuan.toLowerCase()
-        );
-
-        if (existingIdx !== -1) {
-          cartItems[existingIdx].qty += qty;
-          cartItems[existingIdx].jumlah = Math.round(
-            cartItems[existingIdx].qty * cartItems[existingIdx].hargaSatuan
-          );
-        } else {
-          cartItems.push({ namaBarang, satuan, qty, hargaSatuan, jumlah });
-        }
-        addedCount += 1;
-      });
-
-      if (addedCount > 0) {
-        renderCart();
-      }
-      return addedCount;
-    }
-
-    async function handleTrxCameraCapture(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
-
-      const btnCam = document.getElementById("btnCameraInput");
-      const btnLbl = document.getElementById("btnCameraLabel");
-      if (btnCam) btnCam.disabled = true;
-      if (btnLbl) btnLbl.textContent = "Proses...";
-
-      setVoiceMessage("Membaca foto / struk belanja dengan Gemini...", true);
-
-      try {
-        const { base64Data, mimeType } = await compressImageToBase64(file);
-        const detected = await detectTrxItemsWithGemini(base64Data, mimeType);
-        const added = appendDetectedItemsToCart(detected);
-
-        if (added > 0) {
-          setVoiceMessage(
-            `Berhasil membaca <strong>${added} item</strong> ke daftar belanja. Periksa kembali <strong>qty</strong> dan <strong>harga</strong> jika perlu.`
-          );
-          showToast(`${added} item masuk ke daftar belanja!`);
-        } else {
-          setVoiceMessage("Tidak ada item jelas yang terbaca dari foto/struk. Coba potret ulang lebih tegak dan terang.");
-          showToast("Item belum terdeteksi");
-        }
-      } catch (err) {
-        setVoiceMessage(`Gagal memproses foto: <strong>${escapeHTML(err.message)}</strong>`);
-        showToast("Gagal deteksi foto");
-      } finally {
-        if (btnCam) btnCam.disabled = false;
-        if (btnLbl) btnLbl.textContent = "Kamera";
-        updateGeminiKeyStatusUI();
-      }
-    }
-
-    // --- KAMERA DI KATALOG (BACA STRUK ATAU PRODUK: HANYA SATUAN & HARGA, TANPA QTY) ---
+    // --- PEMINDAI BARCODE KATALOG ---
     function triggerKatalogCamera() {
-      if (!getGeminiApiKey()) {
-        promptGeminiApiKey();
-        if (!getGeminiApiKey()) return;
-      }
-      const fileInput = document.getElementById("katCameraInput");
-      if (fileInput) {
-        fileInput.value = "";
-        fileInput.click();
-      }
-    }
-
-    async function detectKatalogItemsWithGemini(base64Data, mimeType) {
-      const promptText = [
-        "Kamu adalah asisten pemilik toko kelontong di Indonesia (Toko Husna Ceria).",
-        "Foto ini bisa berupa struk belanja/nota kulakan, rak label harga, atau foto produk kemasan.",
-        "Tugasmu adalah mengekstrak daftar referensi barang untuk KATALOG TOKO (tanpa kolom qty).",
-        "Jangan masukkan baris total, subtotal, pajak, diskon umum, tunai, atau kembalian sebagai barang.",
-        "Kembalikan HANYA array JSON valid tanpa markdown/penjelasan tambahan, dengan format tiap elemen:",
-        '{"namaBarang":"Nama Produk Lengkap + Ukuran/Varian","satuan":"Pcs","hargaSatuan":0}',
-        "Aturan wajib:",
-        "- JANGAN sertakan field qty, cukup namaBarang, satuan, dan hargaSatuan.",
-        "- Tulis nama produk beserta ukuran/kemasannya jika terlihat (misal: 'Indomie Goreng 85g', 'Beras Ramos 5kg').",
-        "- Gunakan satuan standar warung Indonesia (Pcs, Bungkus, Botol, Sachet, Kaleng, Sak, Kg, Dos, Pak, Liter).",
-        "- Jika di struk tertulis qty x harga satuan atau total per baris, hitung harga per 1 satuan (hargaSatuan). Jika tidak terlihat harga, isi 0."
-      ].join("\n");
-
-      const parsed = await callGeminiVisionJSON(base64Data, mimeType, promptText);
-      if (!Array.isArray(parsed)) {
-        throw new Error("Format respons AI bukan daftar barang");
-      }
-      return parsed;
-    }
-
-    async function handleKatalogCameraCapture(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
-
-      const btnCam = document.getElementById("btnCameraKatalog");
-      const btnLbl = document.getElementById("btnCameraKatalogLabel");
-      if (btnCam) btnCam.disabled = true;
-      if (btnLbl) btnLbl.textContent = "Proses...";
-
-      setVoiceKatalogMessage("Membaca foto / struk untuk Katalog (satuan & harga)...", true);
-
-      try {
-        const { base64Data, mimeType } = await compressImageToBase64(file);
-        const detected = await detectKatalogItemsWithGemini(base64Data, mimeType);
-        const validItems = detected
-          .map((raw) => ({
-            namaBarang: String(raw.namaBarang || "").trim(),
-            satuan: normalizeUnitName(raw.satuan || "Pcs"),
-            hargaSatuan: parseNumber(raw.hargaSatuan)
-          }))
-          .filter((it) => it.namaBarang !== "");
-
-        if (validItems.length === 0) {
-          setVoiceKatalogMessage("Tidak ada produk jelas yang terbaca dari foto/struk. Coba potret ulang lebih dekat dan terang.");
-          showToast("Produk belum terdeteksi");
-          return;
-        }
-
-        if (validItems.length === 1) {
-          const item = validItems[0];
-          toggleAddKatalogForm(true);
-          document.getElementById("editKatalogIdx").value = "-1";
-          document.getElementById("katNama").value = item.namaBarang;
-          document.getElementById("katSatuan").value = item.satuan;
-          if (item.hargaSatuan > 0) {
-            document.getElementById("katHarga").value = item.hargaSatuan;
-          } else {
-            document.getElementById("katHarga").value = "";
-            document.getElementById("katHarga").focus();
-          }
-          setVoiceKatalogMessage(
-            `Terdeteksi: <strong>${escapeHTML(item.namaBarang)}</strong> (${escapeHTML(item.satuan)}). Periksa harga lalu klik <strong>Simpan ke Sheet</strong>.`
-          );
-          showToast("Data barang terisi dari foto!");
-          return;
-        }
-
-        let addedCount = 0;
-        let updatedCount = 0;
-        for (const item of validItems) {
-          const existingIdx = dataKatalog.findIndex(
-            (k) =>
-              k.namaBarang.toLowerCase() === item.namaBarang.toLowerCase() &&
-              k.satuan.toLowerCase() === item.satuan.toLowerCase()
-          );
-
-          if (existingIdx !== -1) {
-            const oldItem = { ...dataKatalog[existingIdx] };
-            const newHarga = item.hargaSatuan > 0 ? item.hargaSatuan : oldItem.hargaSatuan;
-            dataKatalog[existingIdx] = {
-              ...dataKatalog[existingIdx],
-              hargaSatuan: newHarga,
-              source: "sheet"
-            };
-            updatedCount += 1;
-
-            try {
-              await postToAppsScript({
-                action: "upsertStok",
-                item: {
-                  namaBarang: item.namaBarang,
-                  satuan: item.satuan,
-                  hargaSatuan: newHarga,
-                  oldNamaBarang: oldItem.namaBarang,
-                  oldSatuan: oldItem.satuan,
-                  oldHargaSatuan: oldItem.hargaSatuan,
-                  rowIndex: oldItem.sheetRowIndex ?? null
-                }
-              });
-            } catch (e) {}
-          } else {
-            const newRow = {
-              uid: createKatalogUid(),
-              namaBarang: item.namaBarang,
-              satuan: item.satuan,
-              hargaSatuan: item.hargaSatuan,
-              source: "sheet"
-            };
-            dataKatalog.push(newRow);
-            addedCount += 1;
-
-            try {
-              await postToAppsScript({
-                action: "upsertStok",
-                item: {
-                  namaBarang: item.namaBarang,
-                  satuan: item.satuan,
-                  hargaSatuan: item.hargaSatuan
-                }
-              });
-            } catch (e) {}
-          }
-        }
-
-        sortKatalogAZ();
-        saveCacheToStorage();
-        refreshAllViews();
-        cancelEditKatalog();
-        setVoiceKatalogMessage(
-          `Selesai membaca foto/struk: <strong>${addedCount} barang baru</strong> ditambah &amp; <strong>${updatedCount} diperbarui</strong> (urut A&ndash;Z).`
-        );
-        showToast(`${addedCount + updatedCount} item diproses ke katalog!`);
-      } catch (err) {
-        setVoiceKatalogMessage(`Gagal memproses foto: <strong>${escapeHTML(err.message)}</strong>`);
-        showToast("Gagal deteksi foto katalog");
-      } finally {
-        if (btnCam) btnCam.disabled = false;
-        if (btnLbl) btnLbl.textContent = "Kamera / Struk";
-        updateGeminiKeyStatusUI();
-      }
+      startBarcodeScanner("katalog");
     }
 
     // =========================================================================
@@ -2240,6 +1968,173 @@
       el.innerHTML = msg;
       if (isListening) el.classList.add("listening-msg");
       else el.classList.remove("listening-msg");
+    }
+
+    async function startBarcodeScanner(mode) {
+      stopBarcodeScanner();
+      const session = barcodeScanSession;
+      const Detector = window.BarcodeDetector;
+
+      if (!Detector || typeof Detector.getSupportedFormats !== "function") {
+        const message = "Browser ini belum mendukung pemindai barcode. Gunakan Chrome Android terbaru.";
+        if (mode === "katalog") setVoiceKatalogMessage(message);
+        else setVoiceMessage(message);
+        showToast("Pemindai barcode tidak didukung browser ini.");
+        return;
+      }
+
+      const scanner = document.getElementById("barcodeScanner");
+      const video = document.getElementById("barcodeScannerVideo");
+      const status = document.getElementById("barcodeScannerStatus");
+      let supportedFormats;
+      try {
+        supportedFormats = await Detector.getSupportedFormats();
+      } catch (error) {
+        const message = `Gagal memuat format barcode: ${error.message || "kesalahan browser"}`;
+        if (mode === "katalog") setVoiceKatalogMessage(escapeHTML(message));
+        else setVoiceMessage(escapeHTML(message));
+        showToast("Format barcode tidak dapat dimuat.");
+        return;
+      }
+      if (session !== barcodeScanSession) return;
+
+      const productFormats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "codabar"];
+      const formats = productFormats.filter((format) => supportedFormats.includes(format));
+      if (formats.length === 0) {
+        const message = "Browser ini tidak mendukung format barcode produk.";
+        if (mode === "katalog") setVoiceKatalogMessage(message);
+        else setVoiceMessage(message);
+        showToast(message);
+        return;
+      }
+
+      barcodeDetector = new Detector({ formats });
+      barcodeScanMode = mode;
+      scanner.classList.remove("hidden");
+      status.textContent = "Arahkan kamera ke kode batang barang. Struk dan foto lain tidak diproses.";
+
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error("Akses kamera tidak tersedia. Buka aplikasi melalui HTTPS atau browser yang mendukung kamera.");
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: "environment" } }
+        });
+        if (session !== barcodeScanSession) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+
+        barcodeStream = stream;
+        video.srcObject = stream;
+        await video.play();
+        barcodeScanFrame = requestAnimationFrame(() => scanBarcodeFrame(session));
+      } catch (error) {
+        if (session !== barcodeScanSession) return;
+        stopBarcodeScanner();
+        const message = error.name === "NotAllowedError"
+          ? "Izin kamera ditolak. Izinkan kamera untuk memindai barcode."
+          : error.message || "Kamera tidak dapat dibuka.";
+        if (mode === "katalog") setVoiceKatalogMessage(escapeHTML(message));
+        else setVoiceMessage(escapeHTML(message));
+        showToast(message);
+      }
+    }
+
+    function scanBarcodeFrame(session) {
+      if (session !== barcodeScanSession || !barcodeStream || !barcodeDetector) return;
+      const video = document.getElementById("barcodeScannerVideo");
+      if (video.readyState < HTMLMediaElement.HAVE_ENOUGH_DATA || barcodeDetectionPending) {
+        barcodeScanFrame = requestAnimationFrame(() => scanBarcodeFrame(session));
+        return;
+      }
+
+      barcodeDetectionPending = true;
+      const detector = barcodeDetector;
+      detector.detect(video)
+        .then((codes) => {
+          if (session !== barcodeScanSession) return;
+          const barcode = codes.find((code) => String(code.rawValue || "").trim());
+          if (barcode) handleScannedBarcode(barcode.rawValue);
+        })
+        .catch((error) => {
+          if (session !== barcodeScanSession) return;
+          const mode = barcodeScanMode;
+          stopBarcodeScanner();
+          const message = `Pemindaian barcode gagal: ${error.message || "kesalahan kamera"}`;
+          if (mode === "katalog") setVoiceKatalogMessage(escapeHTML(message));
+          else setVoiceMessage(escapeHTML(message));
+          showToast("Pemindaian barcode gagal.");
+        })
+        .finally(() => {
+          barcodeDetectionPending = false;
+          if (session === barcodeScanSession && barcodeStream) {
+            barcodeScanFrame = requestAnimationFrame(() => scanBarcodeFrame(session));
+          }
+        });
+    }
+
+    function stopBarcodeScanner() {
+      barcodeScanSession += 1;
+      if (barcodeScanFrame !== null) cancelAnimationFrame(barcodeScanFrame);
+      barcodeScanFrame = null;
+      barcodeDetectionPending = false;
+      barcodeDetector = null;
+      barcodeScanMode = null;
+
+      if (barcodeStream) {
+        barcodeStream.getTracks().forEach((track) => track.stop());
+        barcodeStream = null;
+      }
+      const video = document.getElementById("barcodeScannerVideo");
+      if (video) {
+        video.pause();
+        video.srcObject = null;
+      }
+      document.getElementById("barcodeScanner").classList.add("hidden");
+    }
+
+    function prepareCatalogForBarcode(barcode, item = null) {
+      toggleAddKatalogForm(true);
+      document.getElementById("editKatalogIdx").value = item ? item.uid : "-1";
+      document.getElementById("katBarcode").value = barcode;
+      document.getElementById("katNama").value = item ? item.namaBarang : "";
+      document.getElementById("katSatuan").value = item ? item.satuan : "Pcs";
+      document.getElementById("katHarga").value = item ? item.hargaSatuan : "";
+      document.getElementById("btnSaveKatalog").textContent = item ? "Perbarui Barang" : "Simpan Barang";
+      if (!item) document.getElementById("katNama").focus();
+    }
+
+    function handleScannedBarcode(rawValue) {
+      const barcode = String(rawValue || "").trim();
+      const mode = barcodeScanMode;
+      stopBarcodeScanner();
+      if (!barcode) return;
+
+      const item = dataKatalog.find((entry) => entry.barcode === barcode);
+      if (mode === "katalog") {
+        prepareCatalogForBarcode(barcode, item || null);
+        setVoiceKatalogMessage(
+          item
+            ? `Barcode cocok dengan <strong>${escapeHTML(item.namaBarang)}</strong>. Perbarui data jika diperlukan.`
+            : `Barcode <strong>${escapeHTML(barcode)}</strong> terbaca. Lengkapi nama, satuan, dan harga barang.`
+        );
+        return;
+      }
+
+      if (item) {
+        pickQuickCatalogItem(item.namaBarang, item.satuan, item.hargaSatuan);
+        setVoiceMessage(`Barcode cocok: <strong>${escapeHTML(item.namaBarang)}</strong> ditambahkan ke transaksi.`);
+        return;
+      }
+
+      switchAppView("katalog");
+      prepareCatalogForBarcode(barcode);
+      setVoiceKatalogMessage(
+        `Barcode <strong>${escapeHTML(barcode)}</strong> belum terdaftar. Lengkapi data barang lalu simpan ke katalog.`
+      );
+      showToast("Barcode belum ada di katalog. Lengkapi datanya.");
     }
 
     function normalizeUnitName(rawUnit) {
@@ -2568,7 +2463,7 @@
         if (parsed.hargaSatuan) summary.push(`Harga: <strong>${formatRupiah(parsed.hargaSatuan)}</strong>`);
 
         setVoiceKatalogMessage(
-          `Terbaca: &ldquo;${escapeHTML(transcript)}&rdquo;<br>${summary.join(" &bull; ")} &bull; Klik <strong>Simpan ke Sheet</strong>.`
+          `Terbaca: &ldquo;${escapeHTML(transcript)}&rdquo;<br>${summary.join(" &bull; ")} &bull; Klik <strong>Simpan Barang</strong>.`
         );
       };
 
@@ -2598,7 +2493,7 @@
     }
 
     // =========================================================================
-    // UTILITAS FORMAT & PARSER TANGGAL (MENDUKUNG BERBAGAI FORMAT SHEET)
+    // UTILITAS FORMAT & PARSER TANGGAL
     // =========================================================================
     function showToast(msg) {
       const el = document.getElementById("toastMsg");
@@ -2730,7 +2625,7 @@
       return t >= weekStart && t <= todayStart + 86400000;
     }
 
-    function normalizeTrxRow(raw, idx, source = "sheet") {
+    function normalizeTrxRow(raw, idx) {
       const namaBarang = raw.NamaBarang ?? raw.namaBarang ?? raw.namabarang ?? "";
       const satuan = raw.Satuan ?? raw.satuan ?? raw.satuanBarang ?? "Pcs";
       const qty = parseNumber(raw.Qty ?? raw.qty);
@@ -2739,7 +2634,7 @@
       const hari = raw.Hari ?? raw.hari ?? "";
       const tanggal = raw.Tanggal ?? raw.tanggal ?? "";
       return {
-        id: raw.id || `${source}-${idx}-${Date.now()}`,
+        id: raw.id || `local-${idx}-${Date.now()}`,
         namaBarang: String(namaBarang).trim(),
         satuan: String(satuan).trim() || "Pcs",
         qty,
@@ -2748,18 +2643,17 @@
         hari: String(hari).trim(),
         tanggal: String(tanggal).trim(),
         monthKey: extractMonthKey(tanggal),
-        source
+        createdAt: Number(raw.createdAt) || null
       };
     }
 
-    function normalizeStokRow(raw, source = "sheet", sheetRowIndex = null) {
+    function normalizeStokRow(raw) {
       return {
         uid: raw.uid || createKatalogUid(),
-        sheetRowIndex: raw.sheetRowIndex ?? raw.rowIndex ?? sheetRowIndex,
         namaBarang: String(raw.NamaBarang ?? raw.namaBarang ?? raw.namabarang ?? "").trim(),
+        barcode: String(raw.barcode ?? raw.Barcode ?? raw.kodeBarcode ?? raw.kodeBatang ?? "").trim(),
         satuan: String(raw.Satuan ?? raw.satuan ?? "Pcs").trim() || "Pcs",
-        hargaSatuan: parseNumber(raw.HargaSatuan ?? raw.hargaSatuan ?? raw.hargasatuan),
-        source
+        hargaSatuan: parseNumber(raw.HargaSatuan ?? raw.hargaSatuan ?? raw.hargasatuan)
       };
     }
 
@@ -2792,67 +2686,6 @@
         renderPrintLaporan();
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    // =========================================================================
-    // KONEKSI GOOGLE APPS SCRIPT (GET & POST)
-    // =========================================================================
-    async function syncFromAppsScript(manualClick = false) {
-      ensureDailyCycleReset(true);
-
-      const badge = document.getElementById("syncBadge");
-      badge.textContent = "Sync...";
-      badge.classList.remove("offline");
-
-      try {
-        const res = await fetch(APPS_SCRIPT_URL, { method: "GET" });
-        if (!res.ok) throw new Error("Gagal mengambil data dari Apps Script");
-        const json = await res.json();
-        if (json.ok === false) throw new Error(json.error || "Respons Apps Script tidak valid");
-
-        const rawIn = json.pemasukan || json.Pemasukan || [];
-        const rawOut = json.pengeluaran || json.Pengeluaran || [];
-        const rawStok = json.stokBarang || json.StokBarang || json.stok_barang || [];
-
-        dataPemasukan = rawIn
-          .filter((r) => String(r.NamaBarang ?? r.namaBarang ?? r.namabarang ?? "").trim() !== "")
-          .map((r, i) => normalizeTrxRow(r, i, "sheet"))
-          .reverse();
-
-        dataPengeluaran = rawOut
-          .filter((r) => String(r.NamaBarang ?? r.namaBarang ?? r.namabarang ?? "").trim() !== "")
-          .map((r, i) => normalizeTrxRow(r, i, "sheet"))
-          .reverse();
-
-        dataKatalog = rawStok
-          .map((r, idx) => ({ raw: r, idx }))
-          .filter(({ raw }) => String(raw.NamaBarang ?? raw.namaBarang ?? raw.namabarang ?? "").trim() !== "")
-          .map(({ raw, idx }) => normalizeStokRow(raw, "sheet", idx + 2));
-
-        sortKatalogAZ();
-        saveCacheToStorage();
-        badge.textContent = "Sheet Live";
-        if (manualClick) showToast("Tersinkronisasi dengan Google Sheet!");
-      } catch (err) {
-        badge.textContent = "Cache HP";
-        badge.classList.add("offline");
-        if (manualClick) {
-          showToast("Gagal konek ke Sheet, menampilkan data cache HP");
-        }
-      }
-
-      refreshAllViews();
-    }
-
-    async function postToAppsScript(payload) {
-      const res = await fetch(APPS_SCRIPT_URL, {
-        method: "POST",
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) throw new Error("HTTP Error " + res.status);
-      const json = await res.json();
-      if (!json.ok) throw new Error(json.error || "Gagal menyimpan ke Sheet");
-      return json;
     }
 
     function refreshAllViews() {
@@ -2929,7 +2762,7 @@
     }
 
     // =========================================================================
-    // MENU 2: KATALOG (STOKBARANG + URUT A-Z + EDIT + HAPUS ITEM SPESIFIK)
+    // MENU 2: KATALOG (LOKAL + URUT A-Z + EDIT + HAPUS ITEM SPESIFIK)
     // =========================================================================
     function toggleAddKatalogForm(forceOpen = false) {
       const box = document.getElementById("katalogFormBox");
@@ -2942,18 +2775,20 @@
 
     function cancelEditKatalog() {
       document.getElementById("editKatalogIdx").value = "-1";
+      document.getElementById("katBarcode").value = "";
       document.getElementById("katNama").value = "";
       document.getElementById("katSatuan").value = "Pcs";
       document.getElementById("katHarga").value = "";
-      document.getElementById("btnSaveKatalog").textContent = "Simpan ke Sheet";
+      document.getElementById("btnSaveKatalog").textContent = "Simpan Barang";
       setVoiceKatalogMessage(
-        "Ucapkan <strong>&ldquo;Beras Ramos 5 kg sak 74000&rdquo;</strong> atau tekan <strong>Kamera / Struk</strong> untuk memotret struk belanja atau produk (hanya membaca satuan &amp; harga, tanpa qty)."
+        "Ucapkan nama barang, satuan, dan harga, atau pindai kode batang untuk mengisi kode barcode."
       );
       document.getElementById("katalogFormBox").classList.add("hidden");
     }
 
     async function saveKatalogItem(e) {
       e.preventDefault();
+      const barcode = document.getElementById("katBarcode").value.trim();
       const namaBarang = document.getElementById("katNama").value.trim();
       const satuan = document.getElementById("katSatuan").value.trim() || "Pcs";
       const hargaSatuan = parseNumber(document.getElementById("katHarga").value);
@@ -2963,55 +2798,54 @@
 
       const btn = document.getElementById("btnSaveKatalog");
       btn.disabled = true;
-      btn.textContent = "Menyimpan ke Sheet...";
+      btn.textContent = "Menyimpan...";
 
       let targetIndex = -1;
       if (editUid && editUid !== "-1") {
         targetIndex = dataKatalog.findIndex((x) => x.uid === editUid);
       }
 
-      const oldItem = targetIndex !== -1 ? { ...dataKatalog[targetIndex] } : null;
+      const duplicateBarcode = barcode && dataKatalog.some(
+        (item, index) => index !== targetIndex && item.barcode === barcode
+      );
+      if (duplicateBarcode) {
+        btn.disabled = false;
+        btn.textContent = targetIndex !== -1 ? "Perbarui Barang" : "Simpan Barang";
+        showToast("Kode barcode sudah digunakan barang lain.");
+        return;
+      }
 
       if (targetIndex !== -1) {
         dataKatalog[targetIndex] = {
           ...dataKatalog[targetIndex],
           namaBarang,
+          barcode,
           satuan,
-          hargaSatuan,
-          source: "sheet"
+          hargaSatuan
         };
       } else {
         dataKatalog.push({
           uid: createKatalogUid(),
           namaBarang,
+          barcode,
           satuan,
-          hargaSatuan,
-          source: "sheet"
+          hargaSatuan
         });
+        targetIndex = dataKatalog.length - 1;
       }
+      const savedItem = { ...dataKatalog[targetIndex] };
       sortKatalogAZ();
       saveCacheToStorage();
+      btn.disabled = false;
+      cancelEditKatalog();
+      refreshAllViews();
 
       try {
-        await postToAppsScript({
-          action: "upsertStok",
-          item: {
-            namaBarang,
-            satuan,
-            hargaSatuan,
-            oldNamaBarang: oldItem?.namaBarang || "",
-            oldSatuan: oldItem?.satuan || "",
-            oldHargaSatuan: oldItem?.hargaSatuan ?? null,
-            rowIndex: oldItem?.sheetRowIndex ?? null
-          }
-        });
-        showToast("Katalog tersimpan (urut A–Z)!");
-      } catch (err) {
-        showToast("Tersimpan di HP (gagal kirim ke Sheet)");
-      } finally {
-        btn.disabled = false;
-        cancelEditKatalog();
-        refreshAllViews();
+        await window.firebaseCloud.saveCatalogItem(savedItem);
+        showToast("Katalog tersimpan di cloud (urut A–Z)!");
+      } catch (error) {
+        console.error("Gagal menyimpan katalog ke cloud:", error);
+        showToast("Katalog tersimpan di perangkat, tetapi gagal disinkronkan.");
       }
     }
 
@@ -3020,10 +2854,11 @@
       if (!item) return;
       toggleAddKatalogForm(true);
       document.getElementById("editKatalogIdx").value = item.uid;
+      document.getElementById("katBarcode").value = item.barcode || "";
       document.getElementById("katNama").value = item.namaBarang;
       document.getElementById("katSatuan").value = item.satuan;
       document.getElementById("katHarga").value = item.hargaSatuan;
-      document.getElementById("btnSaveKatalog").textContent = "Update Harga ke Sheet";
+      document.getElementById("btnSaveKatalog").textContent = "Perbarui Barang";
     }
 
     async function deleteKatalogItemByUid(uid) {
@@ -3039,27 +2874,21 @@
       dataKatalog.splice(idx, 1);
       saveCacheToStorage();
       refreshAllViews();
-
       try {
-        await postToAppsScript({
-          action: "deleteStok",
-          item: {
-            namaBarang: target.namaBarang,
-            satuan: target.satuan,
-            hargaSatuan: target.hargaSatuan,
-            rowIndex: target.sheetRowIndex ?? null
-          }
-        });
-        showToast("Barang dihapus dari katalog & Sheet!");
-      } catch (err) {
-        showToast("Dihapus dari HP (cek sinkronisasi Sheet)");
+        await window.firebaseCloud.deleteCatalogItem(uid);
+        showToast("Barang dihapus dari katalog.");
+      } catch (error) {
+        console.error("Gagal menghapus katalog dari cloud:", error);
+        showToast("Barang dihapus di perangkat, tetapi gagal disinkronkan.");
       }
     }
 
     function renderKatalogList() {
       sortKatalogAZ();
       const kw = document.getElementById("katalogSearchInput").value.trim().toLowerCase();
-      const filtered = dataKatalog.filter((item) => item.namaBarang.toLowerCase().includes(kw));
+      const filtered = dataKatalog.filter((item) =>
+        item.namaBarang.toLowerCase().includes(kw) || String(item.barcode || "").includes(kw)
+      );
 
       document.getElementById("katalogStatus").textContent =
         `Menampilkan ${filtered.length} dari ${dataKatalog.length} barang (diurutkan A–Z).`;
@@ -3067,7 +2896,7 @@
       const body = document.getElementById("katalogListBody");
       if (filtered.length === 0) {
         body.innerHTML =
-          '<div style="text-align:center; padding:1.2rem; color:var(--muted); font-size:0.84rem;">Belum ada data barang. Gunakan Suara, Kamera/Struk, atau klik "+ Barang Baru".</div>';
+          '<div style="text-align:center; padding:1.2rem; color:var(--muted); font-size:0.84rem;">Belum ada data barang. Gunakan Suara, pindai barcode, atau klik "+ Barang Baru".</div>';
         return;
       }
 
@@ -3079,6 +2908,7 @@
                 <div class="catalog-name">${escapeHTML(item.namaBarang)}</div>
                 <div class="catalog-meta">
                   <span class="catalog-price">${formatRupiah(item.hargaSatuan)}</span> / ${escapeHTML(item.satuan)}
+                  ${item.barcode ? `<br>Barcode: ${escapeHTML(item.barcode)}` : ""}
                 </div>
               </div>
               <div class="catalog-actions">
@@ -3143,7 +2973,7 @@
         cartBox.classList.remove("expense-cart");
         calcBox.classList.remove("hidden");
         submitBtn.classList.remove("btn-danger");
-        submitBtn.textContent = "Simpan Transaksi ke Sheet";
+        submitBtn.textContent = "Simpan Transaksi";
       } else {
         btnOut.classList.add("active", "expense-mode");
         btnIn.classList.remove("active");
@@ -3153,7 +2983,7 @@
         cartBox.classList.add("expense-cart");
         calcBox.classList.add("hidden");
         submitBtn.classList.add("btn-danger");
-        submitBtn.textContent = "Simpan Pengeluaran ke Sheet";
+        submitBtn.textContent = "Simpan Pengeluaran";
       }
       renderCart();
     }
@@ -3176,12 +3006,12 @@
       }
 
       const startsWithList = dataKatalog.filter((k) =>
-        k.namaBarang.toLowerCase().startsWith(kw)
+        k.namaBarang.toLowerCase().startsWith(kw) || String(k.barcode || "").startsWith(kw)
       );
       const includesList = dataKatalog.filter(
         (k) =>
-          !k.namaBarang.toLowerCase().startsWith(kw) &&
-          k.namaBarang.toLowerCase().includes(kw)
+          !(k.namaBarang.toLowerCase().startsWith(kw) || String(k.barcode || "").startsWith(kw)) &&
+          (k.namaBarang.toLowerCase().includes(kw) || String(k.barcode || "").includes(kw))
       );
       const matches = [...startsWithList, ...includesList];
 
@@ -3421,10 +3251,12 @@
         return;
       }
 
-      if (savedReceipts.length > 0) {
+      const latestTodayReceipt = savedReceipts.find((rcp) => isTodayMatch(rcp.tanggal));
+      if (latestTodayReceipt) {
         switchAppView("print");
         switchPrintMode("struk");
-        document.getElementById("printReceiptSelect").value = "rcp-0";
+        document.getElementById("printReceiptSelect").value =
+          "rcp-" + savedReceipts.indexOf(latestTodayReceipt);
         renderReceiptPreview();
         setTimeout(() => window.print(), 180);
         return;
@@ -3449,7 +3281,7 @@
       const submitBtn = document.getElementById("btnSubmitTrx");
       const originalBtnText = submitBtn.textContent;
       submitBtn.disabled = true;
-      submitBtn.textContent = "Mengirim ke Google Sheet...";
+      submitBtn.textContent = "Menyimpan...";
 
       const hari = document.getElementById("trxHari").value.trim() || HARI_ID[new Date().getDay()];
       const tanggalISO = document.getElementById("trxTanggal").value || getTodayISO();
@@ -3468,50 +3300,48 @@
         tanggal: tanggalFormatted
       }));
 
+      const savedAt = Date.now();
       const localRows = payloadRows.map((r, idx) =>
-        normalizeTrxRow({ ...r, id: "trx-" + Date.now() + "-" + idx }, idx, "local")
+        normalizeTrxRow({ ...r, id: "trx-" + savedAt + "-" + idx, createdAt: savedAt + idx }, idx)
       );
+      const transactionType = currentTrxMode;
+      let receiptObj = null;
 
-      if (currentTrxMode === "pemasukan") {
+      if (transactionType === "pemasukan") {
         dataPemasukan = [...localRows, ...dataPemasukan];
         saveCacheToStorage();
 
-        const receiptObj = {
-          id: "RCP-" + Date.now(),
+        receiptObj = {
+          id: "RCP-" + savedAt,
           hari,
           tanggal: tanggalFormatted,
           waktu: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
           items: [...cartItems],
           total,
           cash: cashReceived,
-          change
+          change,
+          createdAt: savedAt
         };
         savedReceipts.unshift(receiptObj);
         if (savedReceipts.length > 50) savedReceipts = savedReceipts.slice(0, 50);
         localStorage.setItem(STORAGE_KEYS.receipts, JSON.stringify(savedReceipts));
-
-        try {
-          await postToAppsScript({ action: "addPemasukan", rows: payloadRows });
-          showToast("Penjualan tersimpan ke Google Sheet!");
-        } catch (err) {
-          showToast("Tersimpan di HP (cek koneksi Sheet)");
-        }
-
-        clearCart();
-        refreshAllViews();
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalBtnText;
       } else {
         dataPengeluaran = [...localRows, ...dataPengeluaran];
         saveCacheToStorage();
+      }
 
-        try {
-          await postToAppsScript({ action: "addPengeluaran", rows: payloadRows });
-          showToast("Pengeluaran tersimpan ke Google Sheet!");
-        } catch (err) {
-          showToast("Tersimpan di HP (cek koneksi Sheet)");
-        }
-
+      try {
+        await window.firebaseCloud.saveTransactions(transactionType, localRows);
+        if (receiptObj) await window.firebaseCloud.saveReceipt(receiptObj);
+        showToast(
+          transactionType === "pemasukan"
+            ? "Penjualan tersimpan di cloud!"
+            : "Pengeluaran tersimpan di cloud!"
+        );
+      } catch (error) {
+        console.error("Gagal menyimpan transaksi ke cloud:", error);
+        showToast("Transaksi tersimpan di perangkat, tetapi gagal disinkronkan.");
+      } finally {
         clearCart();
         refreshAllViews();
         submitBtn.disabled = false;
@@ -3604,7 +3434,7 @@
     }
 
     // =========================================================================
-    // MENU 5: LAPORAN STRUK & SEMUA TRANSAKSI SHEET (HARI, MINGGU, BULAN)
+    // MENU 5: LAPORAN STRUK & SEMUA TRANSAKSI (HARI, MINGGU, BULAN)
     // =========================================================================
     function switchPrintMode(mode) {
       printMode = mode;
@@ -3633,10 +3463,11 @@
       const select = document.getElementById("printReceiptSelect");
       select.innerHTML = "";
 
-      if (savedReceipts.length > 0) {
-        savedReceipts.forEach((rcp, idx) => {
+      const todaysReceipts = savedReceipts.filter((rcp) => isTodayMatch(rcp.tanggal));
+      if (todaysReceipts.length > 0) {
+        todaysReceipts.forEach((rcp, idx) => {
           const opt = document.createElement("option");
-          opt.value = "rcp-" + idx;
+          opt.value = "rcp-" + savedReceipts.indexOf(rcp);
           opt.textContent = `${rcp.hari}, ${rcp.tanggal} (${rcp.waktu}) — ${formatRupiah(rcp.total)}`;
           select.appendChild(opt);
         });
@@ -3837,16 +3668,427 @@
         .join("");
     }
 
+    window.getLocalAppSnapshot = () => ({
+      pemasukan: JSON.parse(JSON.stringify(dataPemasukan)),
+      pengeluaran: JSON.parse(JSON.stringify(dataPengeluaran)),
+      katalog: JSON.parse(JSON.stringify(dataKatalog)),
+      receipts: JSON.parse(JSON.stringify(savedReceipts))
+    });
+
+    window.applyCloudAppSnapshot = (snapshot) => {
+      dataPemasukan = (snapshot.pemasukan || []).map((row, idx) => normalizeTrxRow(row, idx));
+      dataPengeluaran = (snapshot.pengeluaran || []).map((row, idx) => normalizeTrxRow(row, idx));
+      dataKatalog = (snapshot.katalog || []).map((item) => normalizeStokRow(item));
+      savedReceipts = snapshot.receipts || [];
+      saveCacheToStorage();
+      localStorage.setItem(STORAGE_KEYS.receipts, JSON.stringify(savedReceipts));
+      refreshAllViews();
+    };
+
+    window.clearLocalAppData = () => {
+      dataPemasukan = [];
+      dataPengeluaran = [];
+      dataKatalog = [];
+      savedReceipts = [];
+      cartItems = [];
+      Object.values(STORAGE_KEYS).forEach((key) => localStorage.removeItem(key));
+      renderCart();
+      refreshAllViews();
+      applyStoreName("Nama Toko");
+    };
+
     // =========================================================================
     // INISIALISASI APLIKASI
     // =========================================================================
+    applyStoreName(currentStoreName);
     loadInitialLocalStorage();
     initDefaultDateAndDay();
-    updateGeminiKeyStatusUI();
     renderCart();
     refreshAllViews();
     startMidnightWatcher();
-    syncFromAppsScript(false);
   </script>
+
+    <script type="module">
+      const authMessage = document.getElementById("authMessage");
+      const loginForm = document.getElementById("loginForm");
+      const registerForm = document.getElementById("registerForm");
+      const verifyEmailSection = document.getElementById("verifyEmailSection");
+      const authGate = document.getElementById("authGate");
+      const appShell = document.getElementById("appShell");
+      const retryFirebaseLoad = document.getElementById("retryFirebaseLoad");
+      const authStorageOwnerKey = "kasir_warung_owner_uid_v1";
+
+      function setAuthMessage(message, isError = false) {
+        authMessage.textContent = message;
+        authMessage.classList.toggle("error", isError);
+      }
+
+      function showAuthSection(section) {
+        loginForm.classList.toggle("hidden", section !== "login");
+        registerForm.classList.toggle("hidden", section !== "register");
+        verifyEmailSection.classList.toggle("hidden", section !== "verify");
+        retryFirebaseLoad.classList.add("hidden");
+        authGate.classList.remove("hidden");
+        appShell.classList.add("hidden");
+      }
+
+      function explainFirebaseError(error) {
+        const messages = {
+          "auth/email-already-in-use": "Email ini sudah terdaftar. Silakan masuk.",
+          "auth/invalid-credential": "Email atau kata sandi salah.",
+          "auth/invalid-email": "Format email tidak valid.",
+          "auth/weak-password": "Kata sandi harus memiliki minimal 6 karakter.",
+          "auth/operation-not-allowed": "Aktifkan metode Email/Password di Firebase Authentication.",
+          "auth/too-many-requests": "Terlalu banyak percobaan. Coba lagi nanti.",
+          "auth/network-request-failed": "Tidak ada koneksi. Periksa internet lalu coba lagi.",
+          "permission-denied": "Firestore menolak akses. Periksa aturan keamanan database."
+        };
+        return messages[error.code] || error.message || "Terjadi kesalahan. Coba lagi.";
+      }
+
+      function setFormBusy(form, busy) {
+        form.querySelectorAll("button").forEach((button) => {
+          button.disabled = busy;
+        });
+      }
+
+      function safeDocumentId(value) {
+        return String(value || `legacy-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+          .replace(/\//g, "_")
+          .slice(0, 1200);
+      }
+
+      async function initializeFirebase() {
+        try {
+          const [appSdk, authSdk, firestoreSdk] = await Promise.all([
+            import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js"),
+            import("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js"),
+            import("https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js")
+          ]);
+
+          const firebaseConfig = {
+            apiKey: "AIzaSyAzq1FW-oaeo8OFFxqHm1D---MrULzPgVI",
+            authDomain: "catatan-toko-99d38.firebaseapp.com",
+            projectId: "catatan-toko-99d38",
+            storageBucket: "catatan-toko-99d38.firebasestorage.app",
+            messagingSenderId: "976347018307",
+            appId: "1:976347018307:web:442475d9d217b6cf5f90f6",
+            measurementId: "G-TVRC6D5SYW"
+          };
+
+          const app = appSdk.initializeApp(firebaseConfig);
+          const auth = authSdk.getAuth(app);
+          const db = firestoreSdk.getFirestore(app);
+          const {
+            browserLocalPersistence,
+            createUserWithEmailAndPassword,
+            onAuthStateChanged,
+            sendEmailVerification,
+            setPersistence,
+            signInWithEmailAndPassword,
+            signOut,
+            updateProfile
+          } = authSdk;
+          const { collection, deleteDoc, doc, getDoc, getDocs, setDoc, writeBatch } = firestoreSdk;
+
+          let activeUser = null;
+          let authGeneration = 0;
+
+          function requireVerifiedUser() {
+            if (!activeUser || !activeUser.emailVerified) {
+              throw new Error("Silakan masuk dengan email yang sudah diverifikasi.");
+            }
+            return activeUser;
+          }
+
+          async function commitEntries(uid, entries) {
+            for (let offset = 0; offset < entries.length; offset += 450) {
+              const batch = writeBatch(db);
+              entries.slice(offset, offset + 450).forEach((entry) => {
+                batch.set(
+                  doc(db, "users", uid, entry.collectionName, entry.documentId),
+                  entry.data
+                );
+              });
+              await batch.commit();
+            }
+          }
+
+          function transactionEntry(type, row, index) {
+            const id = String(row.id || `legacy-${Date.now()}-${index}`);
+            return {
+              collectionName: "transactions",
+              documentId: safeDocumentId(`${type}_${id}`),
+              data: { ...row, id, type, createdAt: Number(row.createdAt) || Date.now() + index }
+            };
+          }
+
+          async function loadUserCloudData(user, generation) {
+            const profileRef = doc(db, "users", user.uid);
+            let profileSnapshot = await getDoc(profileRef);
+            if (!profileSnapshot.exists()) {
+              await setDoc(profileRef, {
+                storeName: user.displayName || "Nama Toko",
+                email: user.email || "",
+                createdAt: Date.now()
+              });
+              profileSnapshot = await getDoc(profileRef);
+            }
+            const profile = profileSnapshot.data();
+
+            const [transactionSnapshot, catalogSnapshot, receiptSnapshot] = await Promise.all([
+              getDocs(collection(db, "users", user.uid, "transactions")),
+              getDocs(collection(db, "users", user.uid, "catalog")),
+              getDocs(collection(db, "users", user.uid, "receipts"))
+            ]);
+            if (generation !== authGeneration) return;
+
+            const cachedOwner = localStorage.getItem(authStorageOwnerKey);
+            const canMigrateLocalData = !cachedOwner || cachedOwner === user.uid;
+            const local = canMigrateLocalData
+              ? window.getLocalAppSnapshot()
+              : { pemasukan: [], pengeluaran: [], katalog: [], receipts: [] };
+            const importEntries = [];
+
+            if (transactionSnapshot.empty) {
+              local.pemasukan.forEach((row, index) => {
+                importEntries.push(transactionEntry("pemasukan", row, index));
+              });
+              local.pengeluaran.forEach((row, index) => {
+                importEntries.push(transactionEntry("pengeluaran", row, index));
+              });
+            }
+            if (catalogSnapshot.empty) {
+              local.katalog.forEach((item, index) => {
+                const id = safeDocumentId(item.uid || `legacy-catalog-${index}`);
+                importEntries.push({
+                  collectionName: "catalog",
+                  documentId: id,
+                  data: { ...item, uid: item.uid || id }
+                });
+              });
+            }
+            if (receiptSnapshot.empty) {
+              local.receipts.forEach((receipt, index) => {
+                const id = safeDocumentId(receipt.id || `legacy-receipt-${index}`);
+                importEntries.push({
+                  collectionName: "receipts",
+                  documentId: id,
+                  data: { ...receipt, id, createdAt: Number(receipt.createdAt) || Date.now() + index }
+                });
+              });
+            }
+            await commitEntries(user.uid, importEntries);
+            if (generation !== authGeneration) return;
+
+            const sortNewest = (a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+            const transactions = transactionSnapshot.empty
+              ? [
+                  ...local.pemasukan.map((row) => ({ ...row, type: "pemasukan" })),
+                  ...local.pengeluaran.map((row) => ({ ...row, type: "pengeluaran" }))
+                ]
+              : transactionSnapshot.docs.map((snapshot) => ({
+                  ...snapshot.data(),
+                  id: snapshot.data().id || snapshot.id
+                }));
+            const catalog = catalogSnapshot.empty
+              ? local.katalog
+              : catalogSnapshot.docs.map((snapshot) => ({
+                  ...snapshot.data(),
+                  uid: snapshot.data().uid || snapshot.id
+                }));
+            const receipts = receiptSnapshot.empty
+              ? local.receipts
+              : receiptSnapshot.docs.map((snapshot) => ({
+                  ...snapshot.data(),
+                  id: snapshot.data().id || snapshot.id
+                }));
+
+            transactions.sort(sortNewest);
+            receipts.sort(sortNewest);
+            localStorage.setItem(authStorageOwnerKey, user.uid);
+            window.applyCloudAppSnapshot({
+              pemasukan: transactions.filter((row) => row.type === "pemasukan"),
+              pengeluaran: transactions.filter((row) => row.type === "pengeluaran"),
+              katalog,
+              receipts: receipts.slice(0, 50)
+            });
+            window.applyStoreName(String(profile.storeName || user.displayName || "Nama Toko"));
+          }
+
+          async function handleAuthenticatedUser(user) {
+            const generation = ++authGeneration;
+            if (!user) {
+              activeUser = null;
+              showAuthSection("login");
+              setAuthMessage("Masuk untuk membuka catatan toko.");
+              return;
+            }
+
+            try {
+              setAuthMessage("Memeriksa akun...");
+              await user.reload();
+              const currentUser = auth.currentUser;
+              if (!currentUser || generation !== authGeneration) return;
+              if (!currentUser.emailVerified) {
+                activeUser = currentUser;
+                document.getElementById("verifyEmailAddress").textContent = currentUser.email || "";
+                showAuthSection("verify");
+                setAuthMessage("Verifikasi email terlebih dahulu untuk membuka aplikasi.");
+                return;
+              }
+
+              await currentUser.getIdToken(true);
+              activeUser = currentUser;
+              setAuthMessage("Mengambil catatan dari cloud...");
+              await loadUserCloudData(currentUser, generation);
+              if (generation !== authGeneration) return;
+
+              document.getElementById("accountEmail").textContent = currentUser.email || "";
+              authGate.classList.add("hidden");
+              appShell.classList.remove("hidden");
+            } catch (error) {
+              if (generation !== authGeneration) return;
+              console.error("Gagal memuat akun atau data cloud:", error);
+              showAuthSection("login");
+              retryFirebaseLoad.classList.remove("hidden");
+              setAuthMessage(explainFirebaseError(error), true);
+            }
+          }
+
+          document.getElementById("showRegister").addEventListener("click", () => {
+            showAuthSection("register");
+            setAuthMessage("Buat akun dengan nama toko, email, dan kata sandi.");
+          });
+          document.getElementById("showLogin").addEventListener("click", () => {
+            showAuthSection("login");
+            setAuthMessage("Masuk dengan email dan kata sandi.");
+          });
+
+          loginForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            setFormBusy(loginForm, true);
+            setAuthMessage("Sedang masuk...");
+            try {
+              await signInWithEmailAndPassword(
+                auth,
+                document.getElementById("loginEmail").value.trim(),
+                document.getElementById("loginPassword").value
+              );
+            } catch (error) {
+              setAuthMessage(explainFirebaseError(error), true);
+            } finally {
+              setFormBusy(loginForm, false);
+            }
+          });
+
+          registerForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            setFormBusy(registerForm, true);
+            setAuthMessage("Membuat akun dan mengirim email verifikasi...");
+            try {
+              const storeName = document.getElementById("registerStoreName").value.trim();
+              const email = document.getElementById("registerEmail").value.trim();
+              const password = document.getElementById("registerPassword").value;
+              if (!storeName) {
+                throw new Error("Nama toko wajib diisi.");
+              }
+              const credential = await createUserWithEmailAndPassword(auth, email, password);
+              await updateProfile(credential.user, { displayName: storeName });
+              await sendEmailVerification(credential.user);
+              document.getElementById("verifyEmailAddress").textContent = email;
+              showAuthSection("verify");
+              setAuthMessage("Akun dibuat. Buka tautan verifikasi yang dikirim ke email Anda.");
+            } catch (error) {
+              setAuthMessage(explainFirebaseError(error), true);
+            } finally {
+              setFormBusy(registerForm, false);
+            }
+          });
+
+          document.getElementById("checkVerification").addEventListener("click", async () => {
+            const user = auth.currentUser;
+            if (!user) return;
+            setAuthMessage("Memeriksa verifikasi email...");
+            try {
+              await user.reload();
+              const refreshedUser = auth.currentUser;
+              if (!refreshedUser) return;
+              await refreshedUser.getIdToken(true);
+              if (!refreshedUser.emailVerified) {
+                setAuthMessage("Email belum terverifikasi. Buka tautan di email lalu coba lagi.", true);
+                return;
+              }
+              await handleAuthenticatedUser(refreshedUser);
+            } catch (error) {
+              setAuthMessage(explainFirebaseError(error), true);
+            }
+          });
+
+          document.getElementById("resendVerification").addEventListener("click", async () => {
+            if (!auth.currentUser) return;
+            try {
+              await sendEmailVerification(auth.currentUser);
+              setAuthMessage("Email verifikasi dikirim ulang.");
+            } catch (error) {
+              setAuthMessage(explainFirebaseError(error), true);
+            }
+          });
+
+          window.firebaseLogout = async () => {
+            try {
+              await signOut(auth);
+              window.clearLocalAppData();
+            } catch (error) {
+              console.error("Gagal keluar dari akun:", error);
+              setAuthMessage(explainFirebaseError(error), true);
+            }
+          };
+          document.getElementById("logoutUnverified").addEventListener("click", () => window.firebaseLogout());
+          retryFirebaseLoad.addEventListener("click", () => {
+            if (auth.currentUser) handleAuthenticatedUser(auth.currentUser);
+          });
+
+          await setPersistence(auth, browserLocalPersistence);
+          onAuthStateChanged(auth, (user) => {
+            handleAuthenticatedUser(user);
+          }, (error) => {
+            console.error("Status login Firebase gagal diperiksa:", error);
+            setAuthMessage(explainFirebaseError(error), true);
+          });
+
+          window.firebaseCloud = {
+            async saveCatalogItem(item) {
+              const user = requireVerifiedUser();
+              await setDoc(doc(db, "users", user.uid, "catalog", safeDocumentId(item.uid)), item);
+            },
+            async deleteCatalogItem(uid) {
+              const user = requireVerifiedUser();
+              await deleteDoc(doc(db, "users", user.uid, "catalog", safeDocumentId(uid)));
+            },
+            async saveTransactions(type, rows) {
+              const user = requireVerifiedUser();
+              const entries = rows.map((row, index) => transactionEntry(type, row, index));
+              await commitEntries(user.uid, entries);
+            },
+            async saveReceipt(receipt) {
+              const user = requireVerifiedUser();
+              await setDoc(
+                doc(db, "users", user.uid, "receipts", safeDocumentId(receipt.id)),
+                receipt
+              );
+            }
+          };
+        } catch (error) {
+          console.error("Inisialisasi Firebase gagal:", error);
+          setAuthMessage(
+            `Firebase gagal dimulai: ${explainFirebaseError(error)} Buka aplikasi melalui HTTPS/localhost dan periksa koneksi internet.`,
+            true
+          );
+        }
+      }
+
+      initializeFirebase();
+    </script>
 </body>
 </html>

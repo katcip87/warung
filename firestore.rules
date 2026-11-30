@@ -1,0 +1,27 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isVerifiedOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+
+    match /users/{uid} {
+      allow read, write: if isVerifiedOwner(uid);
+
+      match /transactions/{transactionId} {
+        allow read, write: if isVerifiedOwner(uid);
+      }
+
+      match /catalog/{itemId} {
+        allow read, write: if isVerifiedOwner(uid);
+      }
+
+      match /receipts/{receiptId} {
+        allow read, write: if isVerifiedOwner(uid);
+      }
+    }
+  }
+}
