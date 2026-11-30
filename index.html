@@ -118,6 +118,11 @@
       box-shadow: var(--shadow-md);
     }
 
+    .transaction-edit-card {
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+
     .account-menu-label {
       color: var(--muted);
       font-size: 0.7rem;
@@ -1025,6 +1030,33 @@
       color: var(--muted);
     }
 
+    #riwayatTable {
+      min-width: 620px;
+    }
+
+    .transaction-row-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.3rem;
+    }
+
+    .transaction-action {
+      padding: 0.32rem 0.48rem;
+      border: 1px solid #86efac;
+      border-radius: 7px;
+      background: #ffffff;
+      color: var(--primary);
+      font: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .transaction-action.delete {
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+
     /* Struk Preview & Laporan Print */
     .receipt-paper {
       background-color: #ffffff;
@@ -1474,6 +1506,43 @@
       </form>
     </div>
 
+    <div class="store-name-dialog hidden" id="transactionEditDialog" role="dialog" aria-modal="true" aria-labelledby="transactionEditTitle">
+      <form class="store-name-dialog-card transaction-edit-card" id="transactionEditForm">
+        <h2 class="store-name-dialog-title" id="transactionEditTitle">Edit transaksi</h2>
+        <input type="hidden" id="transactionEditId">
+        <input type="hidden" id="transactionEditType">
+        <div class="form-group">
+          <label class="form-label" for="transactionEditName">Nama barang</label>
+          <input class="form-control" id="transactionEditName" type="text" maxlength="160" required>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="transactionEditUnit">Satuan</label>
+            <input class="form-control" id="transactionEditUnit" type="text" maxlength="40" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="transactionEditQty">Jumlah</label>
+            <input class="form-control" id="transactionEditQty" type="number" min="0.01" step="any" required>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="transactionEditPrice">Harga satuan (Rp)</label>
+            <input class="form-control" id="transactionEditPrice" type="number" min="0" step="1" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="transactionEditDate">Tanggal</label>
+            <input class="form-control" id="transactionEditDate" type="date" required>
+          </div>
+        </div>
+        <div class="store-name-dialog-error hidden" id="transactionEditError" role="alert"></div>
+        <div class="auth-actions">
+          <button type="submit" class="btn-primary" id="saveTransactionEdit">Simpan perubahan</button>
+          <button type="button" class="btn-outline" id="cancelTransactionEdit">Batal</button>
+        </div>
+      </form>
+    </div>
+
     <!-- =========================================================
          MENU 1: HOME (SALDO & GRAFIK HARIAN)
     ========================================================== -->
@@ -1736,7 +1805,7 @@
         <div class="transparansi-status" id="statusText">Riwayat menampilkan transaksi hari ini. Semua arsip tersimpan di perangkat dan tersedia di menu Laporan.</div>
 
         <div class="table-wrap">
-          <table>
+          <table id="riwayatTable">
             <thead>
               <tr>
                 <th>No</th>
@@ -1747,6 +1816,7 @@
                 <th class="num">Jumlah</th>
                 <th>Hari</th>
                 <th>Tanggal</th>
+                <th>Aksi</th>
               </tr>
             </thead>
             <tbody id="riwayatBody"></tbody>
@@ -1905,6 +1975,7 @@
                   <th class="num" style="width:68px;">Jml</th>
                   <th style="width:46px;">Hari</th>
                   <th style="width:64px;">Tgl</th>
+                  <th class="no-print">Aksi</th>
                 </tr>
               </thead>
               <tbody id="printLaporanBody"></tbody>
@@ -2795,7 +2866,8 @@
         hari: String(hari).trim(),
         tanggal: String(tanggal).trim(),
         monthKey: extractMonthKey(tanggal),
-        createdAt: Number(raw.createdAt) || null
+        createdAt: Number(raw.createdAt) || null,
+        receiptId: String(raw.receiptId || "")
       };
     }
 
@@ -3455,7 +3527,12 @@
 
       const savedAt = Date.now();
       const localRows = payloadRows.map((r, idx) =>
-        normalizeTrxRow({ ...r, id: "trx-" + savedAt + "-" + idx, createdAt: savedAt + idx }, idx)
+        normalizeTrxRow({
+          ...r,
+          id: "trx-" + savedAt + "-" + idx,
+          createdAt: savedAt + idx,
+          receiptId: currentTrxMode === "pemasukan" ? `RCP-${savedAt}` : ""
+        }, idx)
       );
       const transactionType = currentTrxMode;
       let receiptObj = null;
@@ -3469,7 +3546,10 @@
           hari,
           tanggal: tanggalFormatted,
           waktu: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
-          items: [...cartItems],
+          items: cartItems.map((item, index) => ({
+            ...item,
+            transactionId: localRows[index]?.id
+          })),
           total,
           cash: cashReceived,
           change,
@@ -3559,7 +3639,7 @@
         document.getElementById("statusText").textContent =
           `Belum ada transaksi ${riwayatTab} hari ini (${formatDateIndo(getTodayISO())}).`;
         tbody.innerHTML =
-          '<tr><td colspan="8" style="text-align:center; padding:18px;">Belum ada catatan hari ini (00:00 &ndash; 24:00).</td></tr>';
+          '<tr><td colspan="9" style="text-align:center; padding:18px;">Belum ada catatan hari ini (00:00 &ndash; 24:00).</td></tr>';
         return;
       }
 
@@ -3580,10 +3660,198 @@
               <td class="num"><strong>${formatRupiah(item.jumlah)}</strong></td>
               <td>${escapeHTML(item.hari)}</td>
               <td>${escapeHTML(formatDateIndo(item.tanggal))}</td>
+              <td>
+                <div class="transaction-row-actions">
+                  <button type="button" class="transaction-action" data-transaction-action="edit" data-transaction-id="${escapeHTML(item.id)}" data-transaction-type="${riwayatTab}">Edit</button>
+                  <button type="button" class="transaction-action delete" data-transaction-action="delete" data-transaction-id="${escapeHTML(item.id)}" data-transaction-type="${riwayatTab}">Hapus</button>
+                </div>
+              </td>
             </tr>
           `;
         })
         .join("");
+    }
+
+    function findReceiptForTransaction(row) {
+      const idMatch = String(row.id || "").match(/^trx-(\d+)-(\d+)$/);
+      const receiptId = row.receiptId || (idMatch ? `RCP-${idMatch[1]}` : "");
+      const receipt = savedReceipts.find((item) => item.id === receiptId);
+      if (!receipt || !Array.isArray(receipt.items)) return null;
+
+      let itemIndex = receipt.items.findIndex((item) => item.transactionId === row.id);
+      if (itemIndex === -1 && idMatch) {
+        const legacyIndex = Number(idMatch[2]);
+        if (legacyIndex >= 0 && legacyIndex < receipt.items.length) itemIndex = legacyIndex;
+      }
+      return itemIndex === -1 ? null : { receipt, itemIndex };
+    }
+
+    function buildReceiptChange(row, updatedRow, deleting) {
+      const linked = findReceiptForTransaction(row);
+      if (!linked) return null;
+
+      const items = deleting
+        ? linked.receipt.items.filter((_, index) => index !== linked.itemIndex)
+        : linked.receipt.items.map((item, index) =>
+            index === linked.itemIndex
+              ? {
+                  ...item,
+                  transactionId: updatedRow.id,
+                  namaBarang: updatedRow.namaBarang,
+                  satuan: updatedRow.satuan,
+                  qty: updatedRow.qty,
+                  hargaSatuan: updatedRow.hargaSatuan,
+                  jumlah: updatedRow.jumlah
+                }
+              : item
+          );
+
+      if (items.length === 0) {
+        return { action: "delete", receiptId: linked.receipt.id };
+      }
+
+      const total = items.reduce((sum, item) => sum + (Number(item.jumlah) || 0), 0);
+      return {
+        action: "update",
+        receipt: {
+          ...linked.receipt,
+          items,
+          total,
+          change: Math.max(0, (Number(linked.receipt.cash) || total) - total),
+          ...(updatedRow
+            ? {
+                hari: updatedRow.hari,
+                tanggal: updatedRow.tanggal
+              }
+            : {})
+        }
+      };
+    }
+
+    function openTransactionEditor(id, type) {
+      const dataset = type === "pemasukan" ? dataPemasukan : dataPengeluaran;
+      const row = dataset.find((item) => item.id === id);
+      if (!row) {
+        showToast("Transaksi tidak ditemukan. Muat ulang riwayat.");
+        return;
+      }
+
+      const date = toLocalDateFromString(row.tanggal);
+      document.getElementById("transactionEditId").value = row.id;
+      document.getElementById("transactionEditType").value = type;
+      document.getElementById("transactionEditName").value = row.namaBarang;
+      document.getElementById("transactionEditUnit").value = row.satuan;
+      document.getElementById("transactionEditQty").value = row.qty;
+      document.getElementById("transactionEditPrice").value = row.hargaSatuan;
+      document.getElementById("transactionEditDate").value = date
+        ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+        : getTodayISO();
+      document.getElementById("transactionEditTitle").textContent =
+        type === "pemasukan" ? "Edit pemasukan" : "Edit pengeluaran";
+      document.getElementById("transactionEditError").classList.add("hidden");
+      document.getElementById("transactionEditDialog").classList.remove("hidden");
+      document.getElementById("transactionEditName").focus();
+    }
+
+    function closeTransactionEditor() {
+      document.getElementById("transactionEditDialog").classList.add("hidden");
+      document.getElementById("transactionEditError").classList.add("hidden");
+    }
+
+    async function saveTransactionEdit(event) {
+      event.preventDefault();
+      const id = document.getElementById("transactionEditId").value;
+      const type = document.getElementById("transactionEditType").value;
+      const dataset = type === "pemasukan" ? dataPemasukan : dataPengeluaran;
+      const rowIndex = dataset.findIndex((item) => item.id === id);
+      if (rowIndex === -1) {
+        showToast("Transaksi tidak ditemukan. Muat ulang riwayat.");
+        closeTransactionEditor();
+        return;
+      }
+
+      const errorEl = document.getElementById("transactionEditError");
+      const namaBarang = document.getElementById("transactionEditName").value.trim();
+      const satuan = document.getElementById("transactionEditUnit").value.trim();
+      const qty = parseNumber(document.getElementById("transactionEditQty").value);
+      const hargaSatuan = parseNumber(document.getElementById("transactionEditPrice").value);
+      const tanggalISO = document.getElementById("transactionEditDate").value;
+      const date = toLocalDateFromString(tanggalISO);
+
+      if (!namaBarang || !satuan || qty <= 0 || hargaSatuan < 0 || !date) {
+        errorEl.textContent = "Periksa kembali nama, satuan, jumlah, harga, dan tanggal.";
+        errorEl.classList.remove("hidden");
+        return;
+      }
+
+      const originalRow = dataset[rowIndex];
+      const updatedRow = normalizeTrxRow({
+        ...originalRow,
+        namaBarang,
+        satuan,
+        qty,
+        hargaSatuan,
+        jumlah: Math.round(qty * hargaSatuan),
+        hari: HARI_ID[date.getDay()],
+        tanggal: formatDateIndo(tanggalISO)
+      }, rowIndex);
+      const receiptChange = buildReceiptChange(originalRow, updatedRow, false);
+      const saveButton = document.getElementById("saveTransactionEdit");
+      saveButton.disabled = true;
+      errorEl.classList.add("hidden");
+
+      try {
+        await window.firebaseCloud.updateTransaction(type, updatedRow, receiptChange);
+        dataset[rowIndex] = updatedRow;
+        if (receiptChange?.action === "update") {
+          const receiptIndex = savedReceipts.findIndex((item) => item.id === receiptChange.receipt.id);
+          if (receiptIndex !== -1) savedReceipts[receiptIndex] = receiptChange.receipt;
+        } else if (receiptChange?.action === "delete") {
+          savedReceipts = savedReceipts.filter((item) => item.id !== receiptChange.receiptId);
+        }
+        saveCacheToStorage();
+        localStorage.setItem(STORAGE_KEYS.receipts, JSON.stringify(savedReceipts));
+        closeTransactionEditor();
+        refreshAllViews();
+        showToast("Perubahan transaksi tersimpan.");
+      } catch (error) {
+        console.error("Gagal memperbarui transaksi:", error);
+        errorEl.textContent = `Gagal menyimpan perubahan: ${error.message || "periksa koneksi internet."}`;
+        errorEl.classList.remove("hidden");
+      } finally {
+        saveButton.disabled = false;
+      }
+    }
+
+    async function deleteTransactionById(id, type) {
+      const dataset = type === "pemasukan" ? dataPemasukan : dataPengeluaran;
+      const rowIndex = dataset.findIndex((item) => item.id === id);
+      if (rowIndex === -1) return;
+
+      const row = dataset[rowIndex];
+      const confirmed = window.confirm(
+        `Hapus transaksi "${row.namaBarang}" (${formatRupiah(row.jumlah)})? Tindakan ini tidak dapat dibatalkan.`
+      );
+      if (!confirmed) return;
+
+      const receiptChange = buildReceiptChange(row, null, true);
+      try {
+        await window.firebaseCloud.deleteTransaction(type, id, receiptChange);
+        dataset.splice(rowIndex, 1);
+        if (receiptChange?.action === "update") {
+          const receiptIndex = savedReceipts.findIndex((item) => item.id === receiptChange.receipt.id);
+          if (receiptIndex !== -1) savedReceipts[receiptIndex] = receiptChange.receipt;
+        } else if (receiptChange?.action === "delete") {
+          savedReceipts = savedReceipts.filter((item) => item.id !== receiptChange.receiptId);
+        }
+        saveCacheToStorage();
+        localStorage.setItem(STORAGE_KEYS.receipts, JSON.stringify(savedReceipts));
+        refreshAllViews();
+        showToast("Transaksi dihapus.");
+      } catch (error) {
+        console.error("Gagal menghapus transaksi:", error);
+        showToast(`Transaksi gagal dihapus: ${error.message || "periksa koneksi internet."}`);
+      }
     }
 
     // =========================================================================
@@ -3741,10 +4009,10 @@
 
       let combined = [];
       if (jenis === "semua" || jenis === "pemasukan") {
-        combined.push(...dataPemasukan.map((r) => ({ ...r, tipe: "Masuk" })));
+        combined.push(...dataPemasukan.map((r) => ({ ...r, tipe: "Masuk", transactionType: "pemasukan" })));
       }
       if (jenis === "semua" || jenis === "pengeluaran") {
-        combined.push(...dataPengeluaran.map((r) => ({ ...r, tipe: "Keluar" })));
+        combined.push(...dataPengeluaran.map((r) => ({ ...r, tipe: "Keluar", transactionType: "pengeluaran" })));
       }
 
       const filtered = combined.filter((item) => {
@@ -3797,7 +4065,7 @@
       const tbody = document.getElementById("printLaporanBody");
       if (filtered.length === 0) {
         tbody.innerHTML =
-          '<tr><td colspan="9" style="text-align:center; padding:16px;">Tidak ada data item pada filter ini.</td></tr>';
+          '<tr><td colspan="10" style="text-align:center; padding:16px;">Tidak ada data item pada filter ini.</td></tr>';
         return;
       }
 
@@ -3815,6 +4083,12 @@
               <td class="num"><strong>${formatRupiah(item.jumlah)}</strong></td>
               <td>${escapeHTML(item.hari)}</td>
               <td>${escapeHTML(formatDateIndo(item.tanggal))}</td>
+              <td class="no-print">
+                <div class="transaction-row-actions">
+                  <button type="button" class="transaction-action" data-transaction-action="edit" data-transaction-id="${escapeHTML(item.id)}" data-transaction-type="${item.transactionType}">Edit</button>
+                  <button type="button" class="transaction-action delete" data-transaction-action="delete" data-transaction-id="${escapeHTML(item.id)}" data-transaction-type="${item.transactionType}">Hapus</button>
+                </div>
+              </td>
             </tr>
           `;
         })
@@ -3853,6 +4127,28 @@
     // =========================================================================
     // INISIALISASI APLIKASI
     // =========================================================================
+    function handleTransactionAction(event) {
+      const button = event.target.closest("[data-transaction-action]");
+      if (!button) return;
+      const { transactionAction, transactionId, transactionType } = button.dataset;
+      if (transactionAction === "edit") {
+        openTransactionEditor(transactionId, transactionType);
+      } else if (transactionAction === "delete") {
+        deleteTransactionById(transactionId, transactionType);
+      }
+    }
+
+    document.getElementById("riwayatBody").addEventListener("click", handleTransactionAction);
+    document.getElementById("printLaporanBody").addEventListener("click", handleTransactionAction);
+    document.getElementById("transactionEditForm").addEventListener("submit", saveTransactionEdit);
+    document.getElementById("cancelTransactionEdit").addEventListener("click", closeTransactionEditor);
+    document.getElementById("transactionEditDialog").addEventListener("click", (event) => {
+      if (event.target === event.currentTarget) closeTransactionEditor();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeTransactionEditor();
+    });
+
     applyStoreName(currentStoreName);
     loadInitialLocalStorage();
     initDefaultDateAndDay();
@@ -4347,6 +4643,39 @@
               const user = requireVerifiedUser();
               const entries = rows.map((row, index) => transactionEntry(type, row, index));
               await commitEntries(user.uid, entries);
+            },
+            async updateTransaction(type, row, receiptChange) {
+              const user = requireVerifiedUser();
+              const entry = transactionEntry(type, row, 0);
+              const batch = writeBatch(db);
+              batch.set(
+                doc(db, "users", user.uid, entry.collectionName, entry.documentId),
+                entry.data
+              );
+              if (receiptChange?.action === "update") {
+                batch.set(
+                  doc(db, "users", user.uid, "receipts", safeDocumentId(receiptChange.receipt.id)),
+                  receiptChange.receipt
+                );
+              } else if (receiptChange?.action === "delete") {
+                batch.delete(doc(db, "users", user.uid, "receipts", safeDocumentId(receiptChange.receiptId)));
+              }
+              await batch.commit();
+            },
+            async deleteTransaction(type, id, receiptChange) {
+              const user = requireVerifiedUser();
+              const entry = transactionEntry(type, { id }, 0);
+              const batch = writeBatch(db);
+              batch.delete(doc(db, "users", user.uid, entry.collectionName, entry.documentId));
+              if (receiptChange?.action === "update") {
+                batch.set(
+                  doc(db, "users", user.uid, "receipts", safeDocumentId(receiptChange.receipt.id)),
+                  receiptChange.receipt
+                );
+              } else if (receiptChange?.action === "delete") {
+                batch.delete(doc(db, "users", user.uid, "receipts", safeDocumentId(receiptChange.receiptId)));
+              }
+              await batch.commit();
             },
             async saveReceipt(receipt) {
               const user = requireVerifiedUser();
