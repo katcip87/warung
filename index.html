@@ -1161,6 +1161,19 @@
       margin-top: 0.75rem;
     }
 
+    .auth-text-button {
+      display: block;
+      margin: -0.3rem 0 0 auto;
+      padding: 0.25rem 0;
+      border: 0;
+      background: transparent;
+      color: var(--primary);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     /* Print Styles - Kolom Kompak agar Muat Banyak dalam 1 Lembar */
     @media print {
       @page {
@@ -1268,6 +1281,7 @@
           <label class="form-label" for="loginPassword">Kata sandi</label>
           <input class="form-control" id="loginPassword" type="password" autocomplete="current-password" required>
         </div>
+        <button type="button" class="auth-text-button" id="forgotPassword">Lupa kata sandi?</button>
         <div class="auth-actions">
           <button type="submit" class="btn-primary" id="loginSubmit">Masuk</button>
           <button type="button" class="btn-outline" id="showRegister">Buat akun baru</button>
@@ -3717,6 +3731,7 @@
       const appShell = document.getElementById("appShell");
       const retryFirebaseLoad = document.getElementById("retryFirebaseLoad");
       const authStorageOwnerKey = "kasir_warung_owner_uid_v1";
+      const legacyMigrationOwnerKey = "kasir_warung_legacy_migration_owner_v1";
 
       function setAuthMessage(message, isError = false) {
         authMessage.textContent = message;
@@ -3784,6 +3799,7 @@
             createUserWithEmailAndPassword,
             onAuthStateChanged,
             sendEmailVerification,
+            sendPasswordResetEmail,
             setPersistence,
             signInWithEmailAndPassword,
             signOut,
@@ -3844,9 +3860,30 @@
             if (generation !== authGeneration) return;
 
             const cachedOwner = localStorage.getItem(authStorageOwnerKey);
-            const canMigrateLocalData = !cachedOwner || cachedOwner === user.uid;
+            const migrationOwner = localStorage.getItem(legacyMigrationOwnerKey);
+            const localSnapshot = window.getLocalAppSnapshot();
+            const hasRemoteData =
+              !transactionSnapshot.empty || !catalogSnapshot.empty || !receiptSnapshot.empty;
+            const hasLocalData =
+              localSnapshot.pemasukan.length > 0 ||
+              localSnapshot.pengeluaran.length > 0 ||
+              localSnapshot.katalog.length > 0 ||
+              localSnapshot.receipts.length > 0;
+            let importingLegacyData = migrationOwner === user.uid;
+
+            if (!cachedOwner && !migrationOwner && !hasRemoteData && hasLocalData) {
+              const startWithEmptyData = window.confirm(
+                "Ditemukan catatan lama di perangkat. Pilih OK agar akun baru dimulai tanpa riwayat. Pilih Batal hanya jika catatan itu milik akun ini dan ingin diimpor."
+              );
+              importingLegacyData = !startWithEmptyData;
+              if (importingLegacyData) {
+                localStorage.setItem(legacyMigrationOwnerKey, user.uid);
+              }
+            }
+
+            const canMigrateLocalData = cachedOwner === user.uid || importingLegacyData;
             const local = canMigrateLocalData
-              ? window.getLocalAppSnapshot()
+              ? localSnapshot
               : { pemasukan: [], pengeluaran: [], katalog: [], receipts: [] };
             const importEntries = [];
 
@@ -3979,6 +4016,29 @@
               setAuthMessage(explainFirebaseError(error), true);
             } finally {
               setFormBusy(loginForm, false);
+            }
+          });
+
+          document.getElementById("forgotPassword").addEventListener("click", async (event) => {
+            const emailInput = document.getElementById("loginEmail");
+            const email = emailInput.value.trim();
+            if (!email || !emailInput.checkValidity()) {
+              setAuthMessage("Masukkan alamat email yang digunakan untuk akun Anda.", true);
+              emailInput.focus();
+              return;
+            }
+
+            const button = event.currentTarget;
+            button.disabled = true;
+            setAuthMessage("Mengirim tautan untuk mengatur ulang kata sandi...");
+            try {
+              await sendPasswordResetEmail(auth, email);
+              setAuthMessage("Jika email terdaftar, tautan untuk mengatur ulang kata sandi telah dikirim. Periksa kotak masuk atau spam.");
+            } catch (error) {
+              console.error("Gagal mengirim email reset kata sandi:", error);
+              setAuthMessage(explainFirebaseError(error), true);
+            } finally {
+              button.disabled = false;
             }
           });
 
