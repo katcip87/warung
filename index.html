@@ -3910,7 +3910,7 @@
             window.applyCloudAppSnapshot({
               pemasukan: transactions.filter((row) => row.type === "pemasukan"),
               pengeluaran: transactions.filter((row) => row.type === "pengeluaran"),
-              katalog,
+              katalog: catalog,
               receipts: receipts.slice(0, 50)
             });
             window.applyStoreName(String(profile.storeName || user.displayName || "Nama Toko"));
