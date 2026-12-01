@@ -6,6 +6,9 @@
   <meta name="theme-color" content="#0f3f22">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <title>Catatan Toko Kelontong</title>
   <style>
     :root {
@@ -2108,6 +2111,30 @@
       return `kat-${Date.now()}-${katalogUidCounter}-${Math.random().toString(36).slice(2, 6)}`;
     }
 
+    function buildCatalogItemsFromCart() {
+      const knownNames = new Set(
+        dataKatalog.map((item) => String(item.namaBarang || "").trim().toLowerCase())
+      );
+      const newItems = [];
+
+      cartItems.forEach((item) => {
+        const namaBarang = String(item.namaBarang || "").trim();
+        const normalizedName = namaBarang.toLowerCase();
+        if (!normalizedName || knownNames.has(normalizedName)) return;
+
+        knownNames.add(normalizedName);
+        newItems.push({
+          uid: createKatalogUid(),
+          namaBarang,
+          barcode: "",
+          satuan: String(item.satuan || "Pcs").trim() || "Pcs",
+          hargaSatuan: parseNumber(item.hargaSatuan)
+        });
+      });
+
+      return newItems;
+    }
+
     function sortKatalogAZ() {
       dataKatalog.sort((a, b) =>
         String(a.namaBarang || "").localeCompare(String(b.namaBarang || ""), "id", {
@@ -3524,6 +3551,10 @@
         hari,
         tanggal: tanggalFormatted
       }));
+      const newCatalogItems = buildCatalogItemsFromCart();
+      if (newCatalogItems.length > 0) {
+        dataKatalog.push(...newCatalogItems);
+      }
 
       const savedAt = Date.now();
       const localRows = payloadRows.map((r, idx) =>
@@ -3563,17 +3594,37 @@
         saveCacheToStorage();
       }
 
+      let transactionSynced = false;
+      let receiptSynced = !receiptObj;
+      let catalogSynced = newCatalogItems.length === 0;
       try {
         await window.firebaseCloud.saveTransactions(transactionType, localRows);
-        if (receiptObj) await window.firebaseCloud.saveReceipt(receiptObj);
+        transactionSynced = true;
+        if (receiptObj) {
+          await window.firebaseCloud.saveReceipt(receiptObj);
+          receiptSynced = true;
+        }
+        if (newCatalogItems.length > 0) {
+          await window.firebaseCloud.saveCatalogItems(newCatalogItems);
+          catalogSynced = true;
+        }
         showToast(
-          transactionType === "pemasukan"
-            ? "Penjualan tersimpan di cloud!"
-            : "Pengeluaran tersimpan di cloud!"
+          newCatalogItems.length > 0
+            ? "Transaksi tersimpan di cloud; barang baru ditambahkan ke katalog."
+            : transactionType === "pemasukan"
+              ? "Penjualan tersimpan di cloud!"
+              : "Pengeluaran tersimpan di cloud!"
         );
       } catch (error) {
-        console.error("Gagal menyimpan transaksi ke cloud:", error);
-        showToast("Transaksi tersimpan di perangkat, tetapi gagal disinkronkan.");
+        console.error("Sinkronisasi transaksi, struk, atau katalog gagal:", error);
+        const syncErrorMessage = !transactionSynced
+          ? "Transaksi tersimpan di perangkat, tetapi gagal disinkronkan ke cloud."
+          : !receiptSynced
+            ? "Transaksi tersimpan di cloud, tetapi struk gagal disinkronkan."
+            : !catalogSynced
+              ? "Transaksi tersimpan di cloud, tetapi barang baru gagal disinkronkan ke katalog."
+              : "Transaksi tersimpan di perangkat, tetapi sinkronisasi gagal.";
+        showToast(syncErrorMessage);
       } finally {
         clearCart();
         refreshAllViews();
@@ -4635,6 +4686,19 @@
               const user = requireVerifiedUser();
               await setDoc(doc(db, "users", user.uid, "catalog", safeDocumentId(item.uid)), item);
             },
+            async saveCatalogItems(items) {
+              const user = requireVerifiedUser();
+              for (let offset = 0; offset < items.length; offset += 450) {
+                const batch = writeBatch(db);
+                items.slice(offset, offset + 450).forEach((item) => {
+                  batch.set(
+                    doc(db, "users", user.uid, "catalog", safeDocumentId(item.uid)),
+                    item
+                  );
+                });
+                await batch.commit();
+              }
+            },
             async deleteCatalogItem(uid) {
               const user = requireVerifiedUser();
               await deleteDoc(doc(db, "users", user.uid, "catalog", safeDocumentId(uid)));
@@ -4703,6 +4767,15 @@
       }
 
       initializeFirebase();
+    </script>
+    <script>
+      if ("serviceWorker" in navigator && window.isSecureContext) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./service-worker.js").catch((error) => {
+            console.error("Service worker PWA gagal didaftarkan:", error);
+          });
+        });
+      }
     </script>
 </body>
 </html>
