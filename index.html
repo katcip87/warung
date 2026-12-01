@@ -1142,6 +1142,28 @@
       color: var(--danger-text);
     }
 
+    .subscription-card {
+      padding: 0.8rem;
+      margin-bottom: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #ffffff;
+      font-size: 0.8rem;
+    }
+
+    .subscription-status {
+      margin-bottom: 0.25rem;
+      color: var(--primary);
+      font-weight: 800;
+    }
+
+    .subscription-details {
+      margin-top: 0.55rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--border);
+      line-height: 1.65;
+    }
+
     /* Bottom Navigation Bar (5 Menu, Transaksi Menonjol di Tengah) */
     .bottom-nav {
       position: fixed;
@@ -1349,6 +1371,11 @@
       #view-print {
         display: block !important;
         padding: 0;
+      }
+      body:not(.print-entitled) .auth-gate,
+      body:not(.print-entitled) .app-shell,
+      body:not(.print-entitled) #view-print {
+        display: none !important;
       }
       .app-card {
         border: none;
@@ -1847,6 +1874,20 @@
           <h2 class="card-title">Laporan &amp; Cetak Transaksi</h2>
         </div>
 
+        <section class="subscription-card no-print" id="subscriptionCard" aria-live="polite">
+          <div class="subscription-status" id="subscriptionStatus">Memeriksa status paket...</div>
+          <div id="subscriptionDescription">Fitur cetak tersedia selama masa gratis atau saat paket Pro aktif.</div>
+          <div class="subscription-details">
+            <strong>Pro Rp20.000/bulan</strong><br>
+            Transfer Bank BJB: <strong>0146480322100</strong> (a.n. masruchan)<br>
+            GoPay: <strong>083821110706</strong> (a.n. masruchan)<br>
+            Setelah transfer, kirim bukti ke WhatsApp admin. Pro diaktifkan setelah pembayaran diverifikasi.
+          </div>
+          <a class="btn-primary" id="subscriptionWhatsappLink" href="https://wa.me/6283821110706" target="_blank" rel="noopener noreferrer" style="display:block; margin-top:0.65rem; text-align:center; text-decoration:none;">
+            Hubungi admin untuk aktivasi Pro
+          </a>
+        </section>
+
         <div class="segmented-control no-print">
           <button type="button" class="seg-btn active" id="btnPrintModeStruk" onclick="switchPrintMode('struk')">
             Struk Belanja
@@ -1892,7 +1933,7 @@
             </div>
           </div>
 
-          <button type="button" class="btn-primary no-print" onclick="window.print()">
+          <button type="button" class="btn-primary no-print" onclick="requestPrint()">
             Print Struk / Simpan PDF
           </button>
         </div>
@@ -1985,7 +2026,7 @@
             </table>
           </div>
 
-          <button type="button" class="btn-primary no-print" onclick="window.print()">
+          <button type="button" class="btn-primary no-print" onclick="requestPrint()">
             Print Laporan Transaksi / Simpan PDF
           </button>
         </div>
@@ -2061,6 +2102,7 @@
       "Juli", "Agustus", "September", "Oktober", "November", "Desember"
     ];
     const ROWS_PER_PAGE = 15;
+    const TRIAL_DURATION_MS = 15 * 24 * 60 * 60 * 1000;
 
     const KNOWN_UNITS = [
       "bungkus", "bks", "pcs", "pc", "buah", "biji", "kaleng", "klg",
@@ -2091,6 +2133,83 @@
     let barcodeScanSession = 0;
     let barcodeDetectionPending = false;
     let currentStoreName = "Nama Toko";
+    let subscriptionTrialStartedAt = 0;
+    let subscriptionProUntil = 0;
+    let subscriptionEmail = "";
+    let subscriptionUid = "";
+
+    function toTimestampMillis(value) {
+      if (value && typeof value.toMillis === "function") return value.toMillis();
+      if (typeof value === "number" && Number.isFinite(value)) return value;
+      if (typeof value === "string") {
+        const parsed = Date.parse(value);
+        return Number.isFinite(parsed) ? parsed : 0;
+      }
+      return 0;
+    }
+
+    function isPrintEntitled() {
+      const now = Date.now();
+      return subscriptionProUntil > now ||
+        (subscriptionTrialStartedAt > 0 && now < subscriptionTrialStartedAt + TRIAL_DURATION_MS);
+    }
+
+    function renderSubscriptionPanel() {
+      document.body.classList.toggle("print-entitled", isPrintEntitled());
+      const status = document.getElementById("subscriptionStatus");
+      const description = document.getElementById("subscriptionDescription");
+      const whatsappLink = document.getElementById("subscriptionWhatsappLink");
+      if (!status || !description || !whatsappLink) return;
+
+      const now = Date.now();
+      if (subscriptionProUntil > now) {
+        status.textContent = `Paket Pro aktif sampai ${new Date(subscriptionProUntil).toLocaleDateString("id-ID", { dateStyle: "long" })}`;
+        description.textContent = "Fitur cetak struk dan laporan tersedia.";
+      } else {
+        const trialEndsAt = subscriptionTrialStartedAt + TRIAL_DURATION_MS;
+        if (subscriptionTrialStartedAt > 0 && now < trialEndsAt) {
+          const daysLeft = Math.ceil((trialEndsAt - now) / (24 * 60 * 60 * 1000));
+          status.textContent = `Masa gratis aktif — ${daysLeft} hari tersisa`;
+          description.textContent = `Fitur cetak tersedia gratis sampai ${new Date(trialEndsAt).toLocaleDateString("id-ID", { dateStyle: "long" })}.`;
+        } else if (subscriptionTrialStartedAt > 0) {
+          status.textContent = "Masa gratis sudah berakhir";
+          description.textContent = "Cetak struk dan laporan terkunci. Berlangganan Pro untuk mengaktifkannya kembali.";
+        } else {
+          status.textContent = "Status masa gratis belum tersedia";
+          description.textContent = "Fitur cetak dikunci sampai status akun berhasil diperiksa.";
+        }
+      }
+
+      const message = [
+        "Halo, saya ingin berlangganan Pro Rp20.000/bulan.",
+        `Toko: ${currentStoreName}`,
+        `Email akun: ${subscriptionEmail || "-"}`,
+        `ID akun: ${subscriptionUid || "-"}`
+      ].join("\n");
+      whatsappLink.href = `https://wa.me/6283821110706?text=${encodeURIComponent(message)}`;
+    }
+
+    function applySubscriptionProfile(profile, user) {
+      subscriptionTrialStartedAt = toTimestampMillis(profile.trialStartedAt);
+      subscriptionProUntil = toTimestampMillis(profile.proUntil);
+      subscriptionEmail = String(user.email || "");
+      subscriptionUid = String(user.uid || "");
+      renderSubscriptionPanel();
+    }
+
+    window.applySubscriptionProfile = applySubscriptionProfile;
+    window.setInterval(renderSubscriptionPanel, 60000);
+
+    function requestPrint() {
+      if (!isPrintEntitled()) {
+        switchAppView("print");
+        renderSubscriptionPanel();
+        showToast("Fitur cetak hanya tersedia saat trial aktif atau paket Pro.");
+        return false;
+      }
+      window.print();
+      return true;
+    }
 
     function applyStoreName(name) {
       currentStoreName = String(name || "").trim() || "Nama Toko";
@@ -2933,6 +3052,7 @@
       if (activeBtn) activeBtn.classList.add("active");
 
       if (viewName === "print") {
+        renderSubscriptionPanel();
         populatePrintSelector();
         populatePrintBulanFilter();
         renderPrintLaporan();
@@ -3442,6 +3562,11 @@
     }
 
     function printCurrentCartReceipt() {
+      if (!isPrintEntitled()) {
+        requestPrint();
+        return;
+      }
+
       const pendingName = document.getElementById("trxCatalogSelect").value.trim();
       if (pendingName) {
         addItemToCart();
@@ -3499,7 +3624,7 @@
         document.getElementById("rcpCashRow").classList.remove("hidden");
         document.getElementById("rcpChangeRow").classList.remove("hidden");
 
-        setTimeout(() => window.print(), 180);
+        setTimeout(() => requestPrint(), 180);
         return;
       }
 
@@ -3510,7 +3635,7 @@
         document.getElementById("printReceiptSelect").value =
           "rcp-" + savedReceipts.indexOf(latestTodayReceipt);
         renderReceiptPreview();
-        setTimeout(() => window.print(), 180);
+        setTimeout(() => requestPrint(), 180);
         return;
       }
 
@@ -4367,7 +4492,17 @@
             signOut,
             updateProfile
           } = authSdk;
-          const { collection, deleteDoc, doc, getDoc, getDocs, setDoc, writeBatch } = firestoreSdk;
+          const {
+            collection,
+            deleteDoc,
+            doc,
+            getDoc,
+            getDocs,
+            runTransaction,
+            serverTimestamp,
+            setDoc,
+            writeBatch
+          } = firestoreSdk;
 
           let activeUser = null;
           let authGeneration = 0;
@@ -4403,15 +4538,24 @@
 
           async function loadUserCloudData(user, generation) {
             const profileRef = doc(db, "users", user.uid);
-            let profileSnapshot = await getDoc(profileRef);
-            if (!profileSnapshot.exists()) {
-              await setDoc(profileRef, {
-                storeName: user.displayName || "Nama Toko",
-                email: user.email || "",
-                createdAt: Date.now()
-              });
-              profileSnapshot = await getDoc(profileRef);
-            }
+            await runTransaction(db, async (transaction) => {
+              const profileSnapshot = await transaction.get(profileRef);
+              if (!profileSnapshot.exists()) {
+                transaction.set(profileRef, {
+                  storeName: user.displayName || "Nama Toko",
+                  email: user.email || "",
+                  createdAt: Date.now(),
+                  trialStartedAt: serverTimestamp()
+                });
+              } else if (!profileSnapshot.data().trialStartedAt) {
+                transaction.set(
+                  profileRef,
+                  { trialStartedAt: serverTimestamp() },
+                  { merge: true }
+                );
+              }
+            });
+            const profileSnapshot = await getDoc(profileRef);
             const profile = profileSnapshot.data();
 
             const [transactionSnapshot, catalogSnapshot, receiptSnapshot] = await Promise.all([
@@ -4513,6 +4657,7 @@
               receipts: receipts.slice(0, 50)
             });
             window.applyStoreName(String(profile.storeName || user.displayName || "Nama Toko"));
+            window.applySubscriptionProfile(profile, user);
           }
 
           async function handleAuthenticatedUser(user) {
