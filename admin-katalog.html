@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f3f22">
+  <title>Admin Katalog Massal</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Arial, sans-serif;
+      color: #17211a;
+      background: #f3f7f3;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 1.25rem; }
+    main { width: min(760px, 100%); margin: 1.5rem auto; }
+    .card {
+      padding: 1.25rem;
+      border: 1px solid #d5e0d7;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 8px 26px rgb(15 63 34 / 7%);
+    }
+    h1 { margin: 0 0 0.5rem; color: #0f3f22; font-size: 1.45rem; }
+    p { line-height: 1.5; }
+    .hint { color: #506052; font-size: 0.92rem; }
+    .stack { display: grid; gap: 0.9rem; }
+    label { display: grid; gap: 0.4rem; font-weight: 700; }
+    input {
+      width: 100%;
+      min-height: 44px;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid #b9c9bd;
+      border-radius: 9px;
+      font: inherit;
+    }
+    button, .button-link {
+      display: inline-flex;
+      min-height: 42px;
+      align-items: center;
+      justify-content: center;
+      padding: 0.6rem 0.9rem;
+      border: 0;
+      border-radius: 9px;
+      background: #0f3f22;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    button.secondary, .button-link.secondary { border: 1px solid #9db1a2; background: #fff; color: #173b23; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+    .status { min-height: 1.5rem; margin: 0; font-weight: 700; }
+    .status.error { color: #a52222; }
+    .status.success { color: #176637; }
+    .hidden { display: none !important; }
+    .preview-wrap { overflow-x: auto; margin-top: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 0.55rem; border-bottom: 1px solid #e0e8e1; text-align: left; }
+    th { background: #f0f6f1; }
+    @media (max-width: 520px) {
+      body { padding: 0.75rem; }
+      main { margin: 0.5rem auto; }
+      .card { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>Impor Katalog Massal</h1>
+      <p class="hint">Halaman admin terpisah. Hanya email admin yang ditetapkan di Cloud Function dapat menyimpan data. Impor menambah barang baru atau memperbarui barang yang cocok; barang lain tidak dihapus.</p>
+
+      <section id="loginPanel">
+        <form id="loginForm" class="stack">
+          <label>Email admin
+            <input id="emailInput" type="email" autocomplete="username" required>
+          </label>
+          <label>Kata sandi
+            <input id="passwordInput" type="password" autocomplete="current-password" required>
+          </label>
+          <button id="loginButton" type="submit">Masuk</button>
+        </form>
+      </section>
+
+      <section id="importPanel" class="stack hidden">
+        <div class="row">
+          <span id="signedInEmail" class="hint"></span>
+          <button id="logoutButton" class="secondary" type="button">Keluar</button>
+        </div>
+        <label>ID akun toko tujuan
+          <input id="targetUid" type="text" autocomplete="off" maxlength="128" placeholder="Salin ID akun dari pesan pelanggan" required>
+        </label>
+        <div class="row">
+          <label style="flex:1; min-width:220px;">File CSV
+            <input id="csvFile" type="file" accept=".csv,text/csv" required>
+          </label>
+          <a class="button-link secondary" href="./template-katalog.csv" download>Unduh template CSV</a>
+        </div>
+        <p class="hint">Kolom wajib: <code>namaBarang,satuan,hargaSatuan</code>. Kolom <code>barcode</code> opsional. Harga masukkan angka tanpa pemisah ribuan, misalnya <code>15000</code>. Maksimal 3.000 baris per impor.</p>
+        <p id="statusMessage" class="status" role="status" aria-live="polite"></p>
+        <div id="preview" class="preview-wrap"></div>
+        <button id="importButton" type="button" disabled>Impor katalog ke akun ini</button>
+      </section>
+    </section>
+  </main>
+
+  <script type="module">
+    const firebaseConfig = {
+      apiKey: "AIzaSyAzq1FW-oaeo8OFFxqHm1D---MrULzPgVI",
+      authDomain: "catatan-toko-99d38.firebaseapp.com",
+      projectId: "catatan-toko-99d38",
+      storageBucket: "catatan-toko-99d38.firebasestorage.app",
+      messagingSenderId: "976347018307",
+      appId: "1:976347018307:web:442475d9d217b6cf5f90f6",
+      measurementId: "G-TVRC6D5SYW"
+    };
+    const MAX_ROWS = 3000;
+    const loginPanel = document.getElementById("loginPanel");
+    const importPanel = document.getElementById("importPanel");
+    const loginForm = document.getElementById("loginForm");
+    const loginButton = document.getElementById("loginButton");
+    const importButton = document.getElementById("importButton");
+    const csvFile = document.getElementById("csvFile");
+    const targetUid = document.getElementById("targetUid");
+    const preview = document.getElementById("preview");
+    const statusMessage = document.getElementById("statusMessage");
+    let auth;
+    let importCatalog;
+    let parsedItems = [];
+
+    function setStatus(message, kind = "") {
+      statusMessage.textContent = message;
+      statusMessage.className = `status ${kind}`.trim();
+    }
+
+    function clearPreview() {
+      parsedItems = [];
+      preview.replaceChildren();
+      importButton.disabled = true;
+    }
+
+    function parseCsvRecords(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let insideQuotes = false;
+      let afterQuote = false;
+
+      for (let index = 0; index < text.length; index += 1) {
+        const character = text[index];
+        if (insideQuotes) {
+          if (character === '"') {
+            if (text[index + 1] === '"') {
+              field += '"';
+              index += 1;
+            } else {
+              insideQuotes = false;
+              afterQuote = true;
+            }
+          } else {
+            field += character;
+          }
+          continue;
+        }
+
+        if (afterQuote && character !== "," && character !== "\r" && character !== "\n" && character.trim() !== "") {
+          throw new Error("Format CSV tidak valid: ada karakter setelah tanda kutip penutup.");
+        }
+        if (character === '"') {
+          if (field.length > 0) throw new Error("Format CSV tidak valid: tanda kutip harus mengawali kolom.");
+          insideQuotes = true;
+          afterQuote = false;
+        } else if (character === ",") {
+          row.push(field);
+          field = "";
+          afterQuote = false;
+        } else if (character === "\n" || character === "\r") {
+          if (character === "\r" && text[index + 1] === "\n") index += 1;
+          row.push(field);
+          if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+          row = [];
+          field = "";
+          afterQuote = false;
+        } else {
+          field += character;
+        }
+      }
+
+      if (insideQuotes) throw new Error("Format CSV tidak valid: ada tanda kutip yang belum ditutup.");
+      row.push(field);
+      if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+      return rows;
+    }
+
+    function getHeaderMap(headers) {
+      const normalized = headers.map((header) => header.trim().replace(/\s+/g, "").toLocaleLowerCase("id-ID"));
+      const find = (names) => normalized.findIndex((header) => names.includes(header));
+      const map = {
+        namaBarang: find(["namabarang"]),
+        satuan: find(["satuan"]),
+        hargaSatuan: find(["hargasatuan"]),
+        barcode: find(["barcode", "kodebarcode", "kodebatang"])
+      };
+      if (map.namaBarang < 0 || map.satuan < 0 || map.hargaSatuan < 0) {
+        throw new Error("Header wajib: namaBarang, satuan, hargaSatuan. Header barcode bersifat opsional.");
+      }
+      return map;
+    }
+
+    function parseCatalogCsv(text) {
+      const rows = parseCsvRecords(text.replace(/^\uFEFF/, ""));
+      if (rows.length < 2) throw new Error("CSV harus berisi header dan minimal satu baris barang.");
+      const columns = getHeaderMap(rows[0]);
+      if (rows.length - 1 > MAX_ROWS) throw new Error(`Maksimal ${MAX_ROWS} barang dalam satu impor.`);
+
+      const items = [];
+      const seen = new Set();
+      const errors = [];
+      rows.slice(1).forEach((cells, index) => {
+        const rowNumber = index + 2;
+        const item = {
+          namaBarang: String(cells[columns.namaBarang] || "").trim(),
+          satuan: String(cells[columns.satuan] || "").trim(),
+          barcode: columns.barcode < 0 ? "" : String(cells[columns.barcode] || "").trim(),
+          hargaSatuan: NaN
+        };
+        const rawPrice = String(cells[columns.hargaSatuan] || "").trim();
+        if (/^\d+(?:\.\d{1,2})?$/.test(rawPrice)) item.hargaSatuan = Number(rawPrice);
+
+        let error = "";
+        if (!item.namaBarang || item.namaBarang.length > 160) error = "namaBarang wajib dan maksimal 160 karakter";
+        else if (!item.satuan || item.satuan.length > 40) error = "satuan wajib dan maksimal 40 karakter";
+        else if (item.barcode.length > 80) error = "barcode maksimal 80 karakter";
+        else if (!Number.isFinite(item.hargaSatuan) || item.hargaSatuan < 0 || item.hargaSatuan > Number.MAX_SAFE_INTEGER) {
+          error = "hargaSatuan harus berupa angka tanpa pemisah ribuan";
+        }
+
+        if (!error) {
+          const identity = item.barcode
+            ? `barcode:${item.barcode.toLocaleUpperCase("id-ID")}`
+            : `name:${item.namaBarang.toLocaleLowerCase("id-ID")}\u0000${item.satuan.toLocaleLowerCase("id-ID")}`;
+          if (seen.has(identity)) error = "barang ganda dalam file";
+          seen.add(identity);
+        }
+
+        if (error) errors.push(`Baris ${rowNumber}: ${error}.`);
+        else items.push(item);
+      });
+
+      if (errors.length) {
+        throw new Error(`Perbaiki data berikut, lalu pilih ulang file:\n${errors.slice(0, 10).join("\n")}${errors.length > 10 ? `\nDan ${errors.length - 10} kesalahan lainnya.` : ""}`);
+      }
+      return items;
+    }
+
+    function renderPreview(items) {
+      const table = document.createElement("table");
+      const head = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      ["Nama barang", "Satuan", "Harga (Rp)", "Barcode"].forEach((label) => {
+        const th = document.createElement("th");
+        th.textContent = label;
+        headerRow.append(th);
+      });
+      head.append(headerRow);
+      const body = document.createElement("tbody");
+      items.slice(0, 30).forEach((item) => {
+        const row = document.createElement("tr");
+        [item.namaBarang, item.satuan, item.hargaSatuan, item.barcode || "-"].forEach((value) => {
+          const cell = document.createElement("td");
+          cell.textContent = String(value);
+          row.append(cell);
+        });
+        body.append(row);
+      });
+      table.append(head, body);
+      preview.replaceChildren(table);
+      if (items.length > 30) {
+        const note = document.createElement("p");
+        note.className = "hint";
+        note.textContent = `Pratinjau menampilkan 30 barang pertama dari ${items.length}.`;
+        preview.append(note);
+      }
+    }
+
+    csvFile.addEventListener("change", async () => {
+      clearPreview();
+      setStatus("");
+      const file = csvFile.files && csvFile.files[0];
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        setStatus("Ukuran file maksimal 5 MB.", "error");
+        return;
+      }
+      try {
+        parsedItems = parseCatalogCsv(await file.text());
+        renderPreview(parsedItems);
+        importButton.disabled = !auth || !auth.currentUser || !auth.currentUser.emailVerified || parsedItems.length === 0;
+        setStatus(`${parsedItems.length} barang siap diperiksa dan diimpor.`);
+      } catch (error) {
+        parsedItems = [];
+        setStatus(error.message || "CSV tidak dapat dibaca.", "error");
+      }
+    });
+
+    loginForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      loginButton.disabled = true;
+      setStatus("Sedang masuk...");
+      try {
+        const { signInWithEmailAndPassword } = await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js");
+        await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("emailInput").value.trim(),
+          document.getElementById("passwordInput").value
+        );
+      } catch (error) {
+        setStatus(error.message || "Tidak dapat masuk.", "error");
+      } finally {
+        loginButton.disabled = false;
+      }
+    });
+
+    document.getElementById("logoutButton").addEventListener("click", async () => {
+      try {
+        const { signOut } = await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js");
+        await signOut(auth);
+        clearPreview();
+        setStatus("Anda sudah keluar.");
+      } catch (error) {
+        setStatus(error.message || "Tidak dapat keluar dari akun.", "error");
+      }
+    });
+
+    importButton.addEventListener("click", async () => {
+      const uid = targetUid.value.trim();
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) {
+        setStatus("Masukkan ID akun toko yang valid.", "error");
+        targetUid.focus();
+        return;
+      }
+      if (!parsedItems.length) {
+        setStatus("Pilih file CSV yang valid terlebih dahulu.", "error");
+        return;
+      }
+      const confirmed = window.confirm(
+        `Impor ${parsedItems.length} barang ke akun ${uid}?\nBarang yang cocok akan diperbarui berdasarkan barcode, atau nama dan satuan jika tanpa barcode. Barang lain tidak dihapus.`
+      );
+      if (!confirmed) return;
+
+      importButton.disabled = true;
+      csvFile.disabled = true;
+      targetUid.disabled = true;
+      try {
+        setStatus("Mengirim data katalog...");
+        const result = await importCatalog({ targetUid: uid, items: parsedItems });
+        const counts = result.data;
+        clearPreview();
+        csvFile.value = "";
+        setStatus(
+          `Selesai: ${counts.addedCount} barang baru, ${counts.updatedCount} diperbarui (${counts.totalCount} total).`,
+          "success"
+        );
+      } catch (error) {
+        console.error("Impor katalog gagal:", error);
+        const message = error.code === "functions/permission-denied"
+          ? "Akun ini bukan admin yang diizinkan. Pastikan email login sama dengan email admin yang diatur saat setup."
+          : error.code === "functions/unauthenticated"
+            ? "Masuk dengan akun admin yang emailnya sudah diverifikasi."
+            : error.message || "Impor gagal. Periksa koneksi dan coba lagi.";
+        setStatus(message, "error");
+      } finally {
+        importButton.disabled = !auth || !auth.currentUser || !auth.currentUser.emailVerified || parsedItems.length === 0;
+        csvFile.disabled = false;
+        targetUid.disabled = false;
+      }
+    });
+
+    try {
+      const [{ initializeApp }, authSdk, functionsSdk] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js"),
+        import("https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js")
+      ]);
+      const app = initializeApp(firebaseConfig);
+      auth = authSdk.getAuth(app);
+      const functions = functionsSdk.getFunctions(app, "asia-southeast2");
+      importCatalog = functionsSdk.httpsCallable(functions, "importCatalog");
+      authSdk.onAuthStateChanged(auth, (user) => {
+        loginPanel.classList.toggle("hidden", Boolean(user));
+        importPanel.classList.toggle("hidden", !user);
+        document.getElementById("signedInEmail").textContent = user
+          ? `Masuk sebagai ${user.email || "akun Firebase"}`
+          : "";
+        importButton.disabled = !user || !user.emailVerified || parsedItems.length === 0;
+        if (user && !user.emailVerified) {
+          setStatus("Verifikasi email akun terlebih dahulu sebelum melakukan impor.", "error");
+        } else if (user) {
+          setStatus("Pilih CSV dan masukkan ID akun toko tujuan.");
+        }
+      });
+    } catch (error) {
+      setStatus(`Firebase gagal dimulai: ${error.message || "periksa koneksi internet."}`, "error");
+      loginButton.disabled = true;
+    }
+  </script>
+</body>
+</html>
