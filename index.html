@@ -999,6 +999,47 @@
       margin-bottom: 0.5rem;
     }
 
+    .catalog-import-controls {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .catalog-import-controls .btn-outline {
+      width: auto;
+    }
+
+    .catalog-import-panel {
+      padding: 0.75rem;
+      margin-bottom: 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fafc;
+    }
+
+    .catalog-import-status.error {
+      color: var(--danger-text);
+    }
+
+    .catalog-import-status.success {
+      color: var(--primary);
+    }
+
+    .catalog-import-preview {
+      margin-bottom: 0.65rem;
+    }
+
+    .catalog-import-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .catalog-import-actions .btn-primary,
+    .catalog-import-actions .btn-outline {
+      width: auto;
+      flex: 1;
+    }
+
     /* Paginasi */
     .pagination-bar {
       display: flex;
@@ -1624,6 +1665,20 @@
           </button>
         </div>
 
+        <div class="catalog-import-controls">
+          <button type="button" class="btn-outline btn-sm" onclick="openCatalogCsvPicker()">Impor dari CSV</button>
+          <input id="catalogCsvFile" class="hidden" type="file" accept=".csv,text/csv">
+        </div>
+        <section id="catalogCsvImportPanel" class="catalog-import-panel hidden" aria-label="Impor katalog dari CSV">
+          <p class="transparansi-status">Header wajib: namaBarang, satuan, hargaSatuan. Barcode opsional. Nama dan satuan wajib diisi; harga kosong menjadi 0. CSV hanya mengubah katalog akun yang sedang masuk, barang lain tidak dihapus.</p>
+          <p id="catalogCsvImportStatus" class="transparansi-status catalog-import-status" role="status" aria-live="polite"></p>
+          <div id="catalogCsvImportPreview" class="table-wrap catalog-import-preview"></div>
+          <div class="catalog-import-actions">
+            <button id="catalogCsvImportButton" type="button" class="btn-primary" onclick="importCatalogCsv()" disabled>Impor ke katalog saya</button>
+            <button id="catalogCsvImportCloseButton" type="button" class="btn-outline" onclick="cancelCatalogCsvImport()">Tutup</button>
+          </div>
+        </section>
+
         <!-- Aksi cepat input suara dan pemindaian barcode -->
         <div class="katalog-quick-tools">
           <div class="katalog-quick-btns">
@@ -2103,6 +2158,7 @@
     ];
     const ROWS_PER_PAGE = 15;
     const TRIAL_DURATION_MS = 15 * 24 * 60 * 60 * 1000;
+    const MAX_CATALOG_IMPORT_ROWS = 3000;
 
     const KNOWN_UNITS = [
       "bungkus", "bks", "pcs", "pc", "buah", "biji", "kaleng", "klg",
@@ -2116,6 +2172,7 @@
     let dataPemasukan = [];
     let dataPengeluaran = [];
     let dataKatalog = [];
+    let parsedCatalogCsvItems = [];
     let savedReceipts = [];
 
     let currentTrxMode = "pemasukan";
@@ -3136,6 +3193,311 @@
     // =========================================================================
     // MENU 2: KATALOG (LOKAL + URUT A-Z + EDIT + HAPUS ITEM SPESIFIK)
     // =========================================================================
+    function parseCatalogCsvRecords(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let insideQuotes = false;
+      let afterQuote = false;
+
+      for (let index = 0; index < text.length; index += 1) {
+        const character = text[index];
+        if (insideQuotes) {
+          if (character === '"') {
+            if (text[index + 1] === '"') {
+              field += '"';
+              index += 1;
+            } else {
+              insideQuotes = false;
+              afterQuote = true;
+            }
+          } else {
+            field += character;
+          }
+          continue;
+        }
+
+        if (afterQuote && character !== "," && character !== "\r" && character !== "\n" && character.trim() !== "") {
+          throw new Error("Format CSV tidak valid: ada karakter setelah tanda kutip penutup.");
+        }
+        if (character === '"') {
+          if (field.length > 0) throw new Error("Format CSV tidak valid: tanda kutip harus mengawali kolom.");
+          insideQuotes = true;
+          afterQuote = false;
+        } else if (character === ",") {
+          row.push(field);
+          field = "";
+          afterQuote = false;
+        } else if (character === "\n" || character === "\r") {
+          if (character === "\r" && text[index + 1] === "\n") index += 1;
+          row.push(field);
+          if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+          row = [];
+          field = "";
+          afterQuote = false;
+        } else {
+          field += character;
+        }
+      }
+
+      if (insideQuotes) throw new Error("Format CSV tidak valid: ada tanda kutip yang belum ditutup.");
+      row.push(field);
+      if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+      return rows;
+    }
+
+    function parseCatalogCsv(text) {
+      const rows = parseCatalogCsvRecords(text.replace(/^\uFEFF/, ""));
+      if (rows.length < 2) throw new Error("CSV harus berisi header dan minimal satu baris barang.");
+
+      const headers = rows[0].map((header) => header.trim().replace(/\s+/g, "").toLocaleLowerCase("id-ID"));
+      const columns = {
+        namaBarang: headers.indexOf("namabarang"),
+        satuan: headers.indexOf("satuan"),
+        hargaSatuan: headers.indexOf("hargasatuan"),
+        barcode: headers.findIndex((header) => ["barcode", "kodebarcode", "kodebatang"].includes(header))
+      };
+      if (columns.namaBarang < 0 || columns.satuan < 0 || columns.hargaSatuan < 0) {
+        throw new Error("Header wajib: namaBarang, satuan, hargaSatuan. Header barcode opsional.");
+      }
+      if (rows.length - 1 > MAX_CATALOG_IMPORT_ROWS) {
+        throw new Error(`Maksimal ${MAX_CATALOG_IMPORT_ROWS} barang dalam satu impor.`);
+      }
+
+      const items = [];
+      const seen = new Set();
+      const errors = [];
+      rows.slice(1).forEach((cells, index) => {
+        const rowNumber = index + 2;
+        const rawPrice = String(cells[columns.hargaSatuan] || "").trim();
+        const item = {
+          namaBarang: String(cells[columns.namaBarang] || "").trim(),
+          satuan: String(cells[columns.satuan] || "").trim(),
+          barcode: columns.barcode < 0 ? "" : String(cells[columns.barcode] || "").trim(),
+          hargaSatuan: rawPrice === "" ? 0 : NaN
+        };
+        if (/^\d+(?:\.\d{1,2})?$/.test(rawPrice)) item.hargaSatuan = Number(rawPrice);
+
+        let error = "";
+        if (!item.namaBarang || item.namaBarang.length > 160) error = "namaBarang wajib dan maksimal 160 karakter";
+        else if (!item.satuan || item.satuan.length > 40) error = "satuan wajib dan maksimal 40 karakter";
+        else if (item.barcode.length > 80) error = "barcode maksimal 80 karakter";
+        else if (!Number.isFinite(item.hargaSatuan) || item.hargaSatuan < 0 || item.hargaSatuan > Number.MAX_SAFE_INTEGER) {
+          error = "hargaSatuan harus berupa angka tanpa pemisah ribuan";
+        }
+
+        if (!error) {
+          const identity = item.barcode
+            ? `barcode:${item.barcode.toLocaleUpperCase("id-ID")}`
+            : `name:${item.namaBarang.toLocaleLowerCase("id-ID")}\u0000${item.satuan.toLocaleLowerCase("id-ID")}`;
+          if (seen.has(identity)) error = "barang ganda dalam file";
+          seen.add(identity);
+        }
+
+        if (error) errors.push(`Baris ${rowNumber}: ${error}.`);
+        else items.push(item);
+      });
+
+      if (errors.length) {
+        throw new Error(`Perbaiki data CSV berikut:\n${errors.slice(0, 10).join("\n")}${errors.length > 10 ? `\nDan ${errors.length - 10} kesalahan lainnya.` : ""}`);
+      }
+      return items;
+    }
+
+    function catalogNameUnitKey(item) {
+      return `${String(item.namaBarang || "").trim().toLocaleLowerCase("id-ID")}\u0000${String(item.satuan || "").trim().toLocaleLowerCase("id-ID")}`;
+    }
+
+    function createCatalogImportPlan(importItems, existingItems, createUid = createKatalogUid) {
+      const nextItems = existingItems.map((item) => ({ ...item }));
+      const byBarcode = new Map();
+      const byNameUnit = new Map();
+      const indexByUid = new Map();
+
+      nextItems.forEach((item, index) => {
+        indexByUid.set(item.uid, index);
+        const barcode = String(item.barcode || "").trim().toLocaleUpperCase("id-ID");
+        if (barcode && !byBarcode.has(barcode)) byBarcode.set(barcode, item);
+        const nameKey = catalogNameUnitKey(item);
+        if (!byNameUnit.has(nameKey)) byNameUnit.set(nameKey, item);
+      });
+
+      const usedUids = new Set();
+      const changedItems = [];
+      let addedCount = 0;
+      let updatedCount = 0;
+
+      importItems.forEach((item) => {
+        const barcodeKey = item.barcode.toLocaleUpperCase("id-ID");
+        const existing = item.barcode ? byBarcode.get(barcodeKey) : byNameUnit.get(catalogNameUnitKey(item));
+        const uid = existing ? existing.uid : createUid();
+        if (usedUids.has(uid)) {
+          throw new Error("Beberapa baris CSV mengarah ke barang yang sama. Periksa barcode, nama, dan satuan.");
+        }
+        usedUids.add(uid);
+
+        const savedItem = {
+          ...(existing || {}),
+          uid,
+          namaBarang: item.namaBarang,
+          barcode: item.barcode || (existing ? String(existing.barcode || "") : ""),
+          satuan: item.satuan,
+          hargaSatuan: item.hargaSatuan
+        };
+        if (existing) {
+          nextItems[indexByUid.get(uid)] = savedItem;
+          updatedCount += 1;
+        } else {
+          indexByUid.set(uid, nextItems.length);
+          nextItems.push(savedItem);
+          addedCount += 1;
+        }
+        changedItems.push(savedItem);
+
+        if (savedItem.barcode) byBarcode.set(savedItem.barcode.toLocaleUpperCase("id-ID"), savedItem);
+        byNameUnit.set(catalogNameUnitKey(savedItem), savedItem);
+      });
+
+      return { nextItems, changedItems, addedCount, updatedCount };
+    }
+
+    function openCatalogCsvPicker() {
+      document.getElementById("catalogCsvFile").click();
+    }
+
+    function setCatalogImportStatus(message, kind = "") {
+      const status = document.getElementById("catalogCsvImportStatus");
+      status.textContent = message;
+      status.className = `transparansi-status catalog-import-status ${kind}`.trim();
+    }
+
+    function renderCatalogImportPreview(plan) {
+      const table = document.createElement("table");
+      table.className = "compact-report-table";
+      const head = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      ["Nama barang", "Satuan", "Harga (Rp)", "Barcode"].forEach((label) => {
+        const cell = document.createElement("th");
+        cell.textContent = label;
+        headerRow.append(cell);
+      });
+      head.append(headerRow);
+      const body = document.createElement("tbody");
+      plan.changedItems.slice(0, 20).forEach((item) => {
+        const row = document.createElement("tr");
+        [item.namaBarang, item.satuan, item.hargaSatuan, item.barcode || "-"].forEach((value) => {
+          const cell = document.createElement("td");
+          cell.textContent = String(value);
+          row.append(cell);
+        });
+        body.append(row);
+      });
+      table.append(head, body);
+
+      const preview = document.getElementById("catalogCsvImportPreview");
+      preview.replaceChildren(table);
+      if (plan.changedItems.length > 20) {
+        const note = document.createElement("p");
+        note.className = "transparansi-status";
+        note.textContent = `Pratinjau menampilkan 20 barang pertama dari ${plan.changedItems.length}.`;
+        preview.append(note);
+      }
+    }
+
+    async function handleCatalogCsvFile(event) {
+      const fileInput = event.currentTarget;
+      const panel = document.getElementById("catalogCsvImportPanel");
+      const importButton = document.getElementById("catalogCsvImportButton");
+      const preview = document.getElementById("catalogCsvImportPreview");
+      const file = fileInput.files && fileInput.files[0];
+      parsedCatalogCsvItems = [];
+      preview.replaceChildren();
+      importButton.disabled = true;
+      panel.classList.remove("hidden");
+      setCatalogImportStatus("");
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        setCatalogImportStatus("Ukuran file maksimal 5 MB.", "error");
+        fileInput.value = "";
+        return;
+      }
+
+      try {
+        parsedCatalogCsvItems = parseCatalogCsv(await file.text());
+        const plan = createCatalogImportPlan(parsedCatalogCsvItems, dataKatalog);
+        renderCatalogImportPreview(plan);
+        setCatalogImportStatus(
+          `${plan.changedItems.length} barang siap: ${plan.addedCount} baru, ${plan.updatedCount} diperbarui.`
+        );
+        importButton.disabled = false;
+      } catch (error) {
+        parsedCatalogCsvItems = [];
+        setCatalogImportStatus(error.message || "CSV tidak dapat dibaca.", "error");
+        fileInput.value = "";
+      }
+    }
+
+    function cancelCatalogCsvImport() {
+      parsedCatalogCsvItems = [];
+      document.getElementById("catalogCsvFile").value = "";
+      document.getElementById("catalogCsvImportPreview").replaceChildren();
+      document.getElementById("catalogCsvImportPanel").classList.add("hidden");
+      document.getElementById("catalogCsvImportButton").disabled = true;
+    }
+
+    async function importCatalogCsv() {
+      if (!parsedCatalogCsvItems.length) {
+        setCatalogImportStatus("Pilih file CSV yang valid terlebih dahulu.", "error");
+        return;
+      }
+
+      let plan;
+      try {
+        plan = createCatalogImportPlan(parsedCatalogCsvItems, dataKatalog);
+      } catch (error) {
+        setCatalogImportStatus(error.message || "Data CSV tidak dapat dipadankan dengan katalog.", "error");
+        return;
+      }
+      const confirmed = window.confirm(
+        `Impor ${plan.changedItems.length} barang? ${plan.addedCount} barang baru, ${plan.updatedCount} diperbarui. Barang lain tidak dihapus.`
+      );
+      if (!confirmed) return;
+
+      const importButton = document.getElementById("catalogCsvImportButton");
+      const closeButton = document.getElementById("catalogCsvImportCloseButton");
+      const fileInput = document.getElementById("catalogCsvFile");
+      importButton.disabled = true;
+      closeButton.disabled = true;
+      fileInput.disabled = true;
+      importButton.textContent = "Menyimpan...";
+      setCatalogImportStatus("Menyimpan katalog ke akun Anda...");
+      try {
+        await window.firebaseCloud.saveCatalogItems(plan.changedItems);
+        dataKatalog = plan.nextItems;
+        saveCacheToStorage();
+        refreshAllViews();
+        parsedCatalogCsvItems = [];
+        fileInput.value = "";
+        setCatalogImportStatus(
+          `Impor selesai: ${plan.addedCount} barang baru, ${plan.updatedCount} diperbarui.`,
+          "success"
+        );
+      } catch (error) {
+        console.error("Impor katalog CSV gagal:", error);
+        setCatalogImportStatus(
+          `Impor gagal: ${error.message || "periksa koneksi dan akun."} Jika file berisi lebih dari 450 barang, muat ulang aplikasi dan periksa katalog sebelum mencoba lagi.`,
+          "error"
+        );
+      } finally {
+        fileInput.disabled = false;
+        closeButton.disabled = false;
+        importButton.textContent = "Impor ke katalog saya";
+        importButton.disabled = parsedCatalogCsvItems.length === 0;
+      }
+    }
+
+    document.getElementById("catalogCsvFile").addEventListener("change", handleCatalogCsvFile);
+
     function toggleAddKatalogForm(forceOpen = false) {
       const box = document.getElementById("katalogFormBox");
       if (forceOpen || box.classList.contains("hidden")) {
