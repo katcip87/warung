@@ -92,7 +92,7 @@
           <button id="logoutButton" class="secondary" type="button">Keluar</button>
         </div>
         <label>ID akun toko tujuan
-          <input id="targetUid" type="text" autocomplete="off" maxlength="128" placeholder="Salin ID akun dari pesan pelanggan" required>
+          <input id="targetUid" type="text" autocomplete="off" maxlength="2000" placeholder="Tempel UID atau pesan WhatsApp pelanggan" required>
         </label>
         <div class="row">
           <label style="flex:1; min-width:220px;">File CSV
@@ -287,6 +287,12 @@
       }
     }
 
+    function getTargetUid(value) {
+      const input = value.trim();
+      const match = input.match(/(?:^|\r?\n)[ \t]*ID akun:[ \t]*([A-Za-z0-9_-]{1,128})[ \t]*(?=\r?\n|$)/i);
+      return match ? match[1] : input;
+    }
+
     csvFile.addEventListener("change", async () => {
       clearPreview();
       setStatus("");
@@ -337,12 +343,13 @@
     });
 
     importButton.addEventListener("click", async () => {
-      const uid = targetUid.value.trim();
+      const uid = getTargetUid(targetUid.value);
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) {
-        setStatus("Masukkan ID akun toko yang valid.", "error");
+        setStatus("Masukkan UID dari baris “ID akun:” di pesan WhatsApp, bukan email atau nomor HP.", "error");
         targetUid.focus();
         return;
       }
+      targetUid.value = uid;
       if (!parsedItems.length) {
         setStatus("Pilih file CSV yang valid terlebih dahulu.", "error");
         return;
