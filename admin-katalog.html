@@ -100,7 +100,7 @@
           </label>
           <a class="button-link secondary" href="./template-katalog.csv" download>Unduh template CSV</a>
         </div>
-        <p class="hint">Kolom wajib: <code>namaBarang,satuan,hargaSatuan</code>. Kolom <code>barcode</code> opsional. Harga masukkan angka tanpa pemisah ribuan, misalnya <code>15000</code>. Maksimal 3.000 baris per impor.</p>
+        <p class="hint">Header wajib: <code>namaBarang,satuan,hargaSatuan</code>; kolom <code>barcode</code> opsional. Nama barang dan satuan wajib diisi. Harga satuan boleh dikosongkan dan akan dianggap <code>0</code>; jika diisi, gunakan angka tanpa pemisah ribuan, misalnya <code>15000</code>. Maksimal 3.000 baris per impor.</p>
         <p id="statusMessage" class="status" role="status" aria-live="polite"></p>
         <div id="preview" class="preview-wrap"></div>
         <button id="importButton" type="button" disabled>Impor katalog ke akun ini</button>
@@ -222,13 +222,13 @@
       const errors = [];
       rows.slice(1).forEach((cells, index) => {
         const rowNumber = index + 2;
+        const rawPrice = String(cells[columns.hargaSatuan] || "").trim();
         const item = {
           namaBarang: String(cells[columns.namaBarang] || "").trim(),
           satuan: String(cells[columns.satuan] || "").trim(),
           barcode: columns.barcode < 0 ? "" : String(cells[columns.barcode] || "").trim(),
-          hargaSatuan: NaN
+          hargaSatuan: rawPrice === "" ? 0 : NaN
         };
-        const rawPrice = String(cells[columns.hargaSatuan] || "").trim();
         if (/^\d+(?:\.\d{1,2})?$/.test(rawPrice)) item.hargaSatuan = Number(rawPrice);
 
         let error = "";
